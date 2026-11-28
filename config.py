@@ -179,9 +179,15 @@ def validate_production(config) -> None:
 def resolve_secret_key(config) -> str:
     """Return a usable secret key from a config mapping; refuse to boot production without a real one."""
     key = config.get("SECRET_KEY") or ""
-    if key not in _PLACEHOLDER_SECRETS:
+    production = config.get("APP_ENV") == "production"
+    if key and key not in _PLACEHOLDER_SECRETS and not key.startswith("<"):
+        if production and len(key) < 32:
+            raise RuntimeError("SECRET_KEY is too short for production (use at least 32 random characters).")
         return key
-    if config.get("APP_ENV") == "production":
-        raise RuntimeError("SECRET_KEY must be set to a strong random value in production.")
+    if production:
+        raise RuntimeError(
+            "SECRET_KEY is not set (or is a template placeholder). Set it in the platform's environment variables — "
+            "on Railway: web service → Variables → paste deploy/railway.production.env → Deploy. "
+            'Generate one with: python -c "import secrets; print(secrets.token_hex(32))"')
     warnings.warn("SECRET_KEY is not set; using an ephemeral key (sessions reset on restart).", stacklevel=2)
     return secrets.token_hex(32)

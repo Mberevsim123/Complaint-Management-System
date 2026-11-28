@@ -82,3 +82,12 @@ def test_ai_fallback_is_counted(app):
     service = AIService(ProviderChain([Down("k", ["m"], 1)]), enabled=True)
     assert service.understand("hello", stage="idle", draft_summary=None, categories=["ICT"]) is None
     assert metrics.AI_FALLBACKS._value.get() == before + 1
+
+
+@pytest.mark.parametrize("secret", ["", "change-this-secret-key", '<python -c "import secrets">', "short-key"])
+def test_production_rejects_missing_placeholder_or_short_secret(secret):
+    from config import resolve_secret_key
+
+    with pytest.raises(RuntimeError):
+        resolve_secret_key({"APP_ENV": "production", "SECRET_KEY": secret})
+    assert len(resolve_secret_key({"APP_ENV": "production", "SECRET_KEY": "a" * 64})) == 64
