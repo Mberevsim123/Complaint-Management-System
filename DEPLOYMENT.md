@@ -101,7 +101,20 @@ Key metrics: `http_requests_total`, `http_request_duration_seconds`, `http_reque
 | Email | Set `MAIL_SERVER` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` (any SMTP provider: Resend, SendGrid, Mailgun, Gmail app password) |
 | Scale | Raise `WEB_CONCURRENCY` (workers) or replicas. The SLA scanner is safe to run on many replicas because each breach is flagged exactly once. |
 
-## 5. Rotating secrets
+## 5. Super admin access & recovery
+
+* **Set it with variables (recommended):** `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. On the next deploy, if no account
+  with `ADMIN_EMAIL` exists it's created as a **super admin**, even when other admins exist. Existing accounts are never
+  modified. A password change is required at first sign-in.
+* **Railway console** (service → *⋯* → *Run command* / `railway ssh`). These are non-interactive and never print stored passwords:
+
+  | Command | Purpose |
+  |---|---|
+  | `flask --app wsgi list-admins` | Show admin and staff accounts with their status |
+  | `flask --app wsgi create-admin --email you@x.com --name "Your Name"` | Create a super admin (uses `$ADMIN_PASSWORD`, otherwise prints a one-time password) |
+  | `flask --app wsgi reset-admin-password --email you@x.com` | Print a new one-time password, sign out old sessions, lift any lockout |
+
+## 6. Rotating secrets
 * `SECRET_KEY`: changing it signs everyone out. Generate one with `python -c "import secrets; print(secrets.token_hex(32))"`.
 * `METRICS_TOKEN`: update it in Railway and in the Prometheus `credentials_file`.
 * AI keys: replace them in Railway. A rejected key raises the `AIKeyRejected` alert, and Atlas keeps working on rules in the meantime.

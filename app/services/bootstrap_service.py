@@ -37,18 +37,32 @@ def _random_password(length: int = 16) -> str:
             return candidate
 
 
-def _ensure_super_admin() -> dict | None:
-    """Create the first super admin if none exists. Returns details to log *after* commit."""
+def _new_super_admin(email: str) -> dict:
     config = current_app.config
+    generated = not config.get("ADMIN_PASSWORD")
+    password = config.get("ADMIN_PASSWORD") or _random_password()
+    admin = User(full_name=config.get("ADMIN_NAME") or "System Administrator", email=email,
+                 role="super_admin", department="Administration", must_change_password=True)
+    admin.set_password(password)
+    db.session.add(admin)
+    return {"email": email, "password": password if generated else None}
+
+
+def _ensure_super_admin() -> dict | None:
+    """Guarantee the configured super admin exists. Returns details to log *after* commit.
+
+    * No admin at all → create one (``ADMIN_EMAIL`` or admin@example.com).
+    * ``ADMIN_EMAIL`` explicitly configured but no account with that email → create it as super admin,
+      even when other admins already exist. Existing accounts are never modified (no password resets).
+    """
+    import os
+
+    config = current_app.config
+    configured = (os.environ.get("ADMIN_EMAIL") or "").strip().lower()
+    if configured and User.query.filter(db.func.lower(User.email) == configured).first() is None:
+        return _new_super_admin(configured)
     if User.query.filter(User.role.in_(["admin", "super_admin"])).first() is None:
-        generated = not config.get("ADMIN_PASSWORD")
-        password = config.get("ADMIN_PASSWORD") or _random_password()
-        admin = User(full_name=config.get("ADMIN_NAME") or "System Administrator",
-                     email=(config.get("ADMIN_EMAIL") or "admin@example.com").lower(),
-                     role="super_admin", department="Administration", must_change_password=True)
-        admin.set_password(password)
-        db.session.add(admin)
-        return {"email": admin.email, "password": password if generated else None}
+        return _new_super_admin((config.get("ADMIN_EMAIL") or "admin@example.com").lower())
     # Upgrade path: promote the earliest admin if no super admin exists yet.
     if User.query.filter_by(role="super_admin").first() is None:
         first = User.query.filter_by(role="admin").order_by(User.id).first()

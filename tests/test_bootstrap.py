@@ -116,3 +116,39 @@ def test_boot_summary_is_logged_without_secrets(app, caplog):
 @pytest.fixture(autouse=True)
 def _no_cli_flag(monkeypatch):
     monkeypatch.delenv("FLASK_RUN_FROM_CLI", raising=False)
+
+
+def test_configured_admin_email_is_created_even_when_other_admins_exist(app, monkeypatch):
+    from app.models import User
+    from app.services.bootstrap_service import seed_defaults
+
+    assert User.query.filter_by(role="super_admin").count() == 1          # the default bootstrap admin
+    monkeypatch.setenv("ADMIN_EMAIL", "Owner@Example.com")
+    app.config.update(ADMIN_NAME="Victor Omotega", ADMIN_PASSWORD="Owner-pass-2026")
+    seed_defaults()
+    owner = User.query.filter_by(email="owner@example.com").one()
+    assert owner.role == "super_admin" and owner.full_name == "Victor Omotega" and owner.must_change_password
+    assert owner.check_password("Owner-pass-2026")
+    owner.set_password("Changed-later-2026")
+    seed_defaults()                                                        # later deploys never touch it
+    assert User.query.filter_by(email="owner@example.com").one().check_password("Changed-later-2026")
+
+
+def test_admin_cli_list_create_and_reset(app):
+    from app.models import User
+
+    runner = app.test_cli_runner()
+    out = runner.invoke(args=["create-admin", "--email", "ops@example.com", "--name", "Ops Lead"]).output
+    assert "Created super_admin ops@example.com" in out and "One-time password:" in out
+    one_time = out.split("One-time password:")[1].split()[0]
+    assert User.query.filter_by(email="ops@example.com").one().check_password(one_time)
+    assert "already exists" in runner.invoke(args=["create-admin", "--email", "ops@example.com"]).output
+    listing = runner.invoke(args=["list-admins"]).output
+    assert "ops@example.com" in listing and "super_admin" in listing and one_time not in listing
+    reset = runner.invoke(args=["reset-admin-password", "--email", "ops@example.com"]).output
+    new = reset.split("ops@example.com:")[1].split()[0]
+    user = User.query.filter_by(email="ops@example.com").one()
+    assert user.check_password(new) and not user.check_password(one_time) and user.must_change_password
+    assert "No admin/staff account" in runner.invoke(args=["reset-admin-password", "--email", "nobody@example.com"]).output
+    env_pw = runner.invoke(args=["create-admin", "--email", "env@example.com"], env={"ADMIN_PASSWORD": "Env-given-2026"}).output
+    assert "One-time password" not in env_pw and User.query.filter_by(email="env@example.com").one().check_password("Env-given-2026")

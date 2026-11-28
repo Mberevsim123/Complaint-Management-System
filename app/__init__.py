@@ -183,6 +183,8 @@ def _register_guards(app: Flask) -> None:
 def _register_cli(app: Flask) -> None:
     import click
 
+    from app.extensions import db
+
     @app.cli.command("bootstrap")
     def bootstrap():
         """Seed default data and the first super admin (idempotent; run after `db upgrade`)."""
@@ -198,21 +200,68 @@ def _register_cli(app: Flask) -> None:
 
         click.echo(f"{SlaService.scan()} ticket(s) flagged")
 
+    def _one_time_password() -> str:
+        from app.services.bootstrap_service import _random_password
+
+        return _random_password()
+
+    @app.cli.command("list-admins")
+    def list_admins():
+        """Show every staff / admin account (never prints passwords)."""
+        from app.models import User
+        from app.security.rbac import STAFF_ROLES
+
+        rows = User.query.filter(User.role.in_(STAFF_ROLES)).order_by(User.role.desc(), User.email).all()
+        if not rows:
+            click.echo("No admin or staff accounts exist.")
+        for u in rows:
+            click.echo(f"{u.role:<12} {u.account_status:<10} {'must-change' if u.must_change_password else 'ok':<12} {u.email}  ({u.full_name})")
+
     @app.cli.command("create-admin")
     @click.option("--email", required=True)
     @click.option("--name", default="System Administrator")
     @click.option("--role", type=click.Choice(["admin", "super_admin"]), default="super_admin")
-    @click.password_option()
+    @click.option("--password", envvar="ADMIN_PASSWORD", default=None,
+                  help="Defaults to $ADMIN_PASSWORD; if neither is given a one-time password is generated and printed.")
     def create_admin(email, name, role, password):
-        """Create an admin account from the command line."""
+        """Create an admin account (non-interactive; works in Railway's console)."""
+        from app.models import User
         from app.security.passwords import password_problems
         from app.services.settings_service import SettingsService
 
+        email = email.strip().lower()
+        if User.query.filter(db.func.lower(User.email) == email).first():
+            raise click.ClickException(f"{email} already exists — use `reset-admin-password --email {email}` instead.")
+        generated = not password
+        password = password or _one_time_password()
         problems = password_problems(password, email)
         if problems:
             raise click.ClickException(" ".join(problems))
         SettingsService.create_staff_account(name, email, password, role, None)
-        click.echo(f"Created {role} {email} (password change required at first sign-in)")
+        click.echo(f"Created {role} {email} — must change password at first sign-in.")
+        if generated:
+            click.echo(f"One-time password: {password}")
+
+    @app.cli.command("reset-admin-password")
+    @click.option("--email", required=True)
+    def reset_admin_password(email):
+        """Recovery: give an admin a new one-time password (printed once) and sign out their sessions."""
+        from app.models import User
+        from app.security.rbac import STAFF_ROLES
+        from app.services.security_service import LoginGuard, audit
+
+        user = User.query.filter(db.func.lower(User.email) == email.strip().lower()).first()
+        if user is None or user.role not in STAFF_ROLES:
+            raise click.ClickException(f"No admin/staff account with email {email}. Run `list-admins`.")
+        password = _one_time_password()
+        user.set_password(password)
+        user.must_change_password, user.account_status = True, "active"
+        user.rotate_session()
+        audit(None, "ADMIN_PASSWORD_RESET_CLI", user.email)
+        db.session.commit()
+        LoginGuard.record(user.email, success=True)   # lift any lockout
+        click.echo(f"New one-time password for {user.email}: {password}")
+        click.echo("Sign in at /auth/admin/login — you'll be asked to choose a new password.")
 
     @app.cli.command("purge-security-logs")
     @click.option("--days", default=30, show_default=True)
