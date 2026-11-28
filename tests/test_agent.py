@@ -1,5 +1,5 @@
 """Tests for the Atlas agent: sensors, cognition layers, actuators and API."""
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 
@@ -7,6 +7,7 @@ from app import create_app
 from app.agent import Stimulus
 from app.agent.sensors import SensorArray, extract_entities
 from app.extensions import db
+from app.utils.time import utcnow
 from config import TestingConfig
 
 
@@ -153,7 +154,7 @@ def test_track_and_proactive_escalation_of_overdue_ticket(client, app, user):
     from app.services.complaint_service import ComplaintService
 
     c = ComplaintService.create_complaint(user.id, "Broken door", "The door to my room is broken and cannot lock", priority="Medium")
-    c.sla_due_at = datetime.utcnow() - timedelta(hours=2)
+    c.sla_due_at = utcnow() - timedelta(hours=2)
     db.session.commit()
 
     r = chat(client, f"status of {c.ticket_id}")
@@ -238,4 +239,4 @@ def test_ticket_ids_are_unique(app):
     from app.utils.tickets import generate_ticket_id
 
     ids = {generate_ticket_id() for _ in range(200)}
-    assert len(ids) == 200 and all(i.startswith(f"CMP-{datetime.utcnow().year}-") for i in ids)
+    assert len(ids) == 200 and all(i.startswith(f"CMP-{utcnow().year}-") for i in ids)

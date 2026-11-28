@@ -28,5 +28,6 @@ ignore = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]          # `pytest` (not just `python -m pytest`) can import the app
 addopts = "-q"
 filterwarnings = ["ignore::DeprecationWarning:reportlab.*"]

@@ -1,4 +1,3 @@
-from datetime import datetime
 from secrets import randbelow
 
 
@@ -9,8 +8,9 @@ def generate_ticket_id(max_attempts: int = 20) -> str:
     database so two complaints never collide on the unique constraint.
     """
     from app.models import Complaint
+    from app.utils.time import utcnow
 
-    year = datetime.utcnow().year
+    year = utcnow().year
     for _ in range(max_attempts):
         candidate = f"CMP-{year}-{100000 + randbelow(900000)}"
         if not Complaint.query.filter_by(ticket_id=candidate).first():

@@ -78,12 +78,15 @@ def test_attachments_stored_privately_and_authorised(app):
     def fetch(email, staff=False):
         client = app.test_client()
         login(client, email, staff=staff)
-        return client.get(f"/files/{attachment.id}")
+        response = client.get(f"/files/{attachment.id}")
+        status, body, headers = response.status_code, response.get_data(), dict(response.headers)
+        response.close()  # release the streamed file handle
+        return status, body, headers
 
-    ok = fetch("owner@example.com")
-    assert ok.status_code == 200 and ok.data == PNG and ok.headers["X-Content-Type-Options"] == "nosniff"
-    assert fetch("stranger@example.com").status_code == 404
-    assert fetch("ict@example.com", staff=True).status_code == 404       # other department
+    status, body, headers = fetch("owner@example.com")
+    assert status == 200 and body == PNG and headers["X-Content-Type-Options"] == "nosniff"
+    assert fetch("stranger@example.com")[0] == 404
+    assert fetch("ict@example.com", staff=True)[0] == 404       # other department
     assert app.test_client().get(f"/files/{attachment.id}").status_code in (302, 401)
     assert stranger and staff_other
 
