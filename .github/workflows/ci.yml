@@ -113,7 +113,9 @@ jobs:
   deploy:
     name: Deploy to Railway (production)
     needs: [lint, test, migrations, security, docker]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Runs only when GitHub-driven deploys are configured (RAILWAY_SERVICE variable). When Railway's own
+    # GitHub autodeploy is used instead (with "Wait for CI"), this job is skipped entirely — no fake deployment records.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.RAILWAY_SERVICE != ''
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -130,12 +132,11 @@ jobs:
       - name: Check deploy configuration
         id: cfg
         run: |
-          if [ -z "$RAILWAY_TOKEN" ] || [ -z "$RAILWAY_SERVICE" ]; then
-            echo "::warning::RAILWAY_TOKEN secret / RAILWAY_SERVICE variable not set — skipping deploy (see DEPLOYMENT.md)."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "::error::RAILWAY_SERVICE is set but the RAILWAY_TOKEN secret is missing (see DEPLOYMENT.md)."
+            exit 1
           fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v5
         if: steps.cfg.outputs.ready == 'true'
         with: { node-version: "20" }

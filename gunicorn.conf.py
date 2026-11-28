@@ -4,7 +4,8 @@ import os
 import shutil
 
 bind = f"0.0.0.0:{os.getenv('PORT', '5000')}"
-workers = int(os.getenv("WEB_CONCURRENCY", min(4, multiprocessing.cpu_count() * 2 + 1)))
+_on_railway = any(k.startswith("RAILWAY_") for k in os.environ)
+workers = int(os.getenv("WEB_CONCURRENCY") or (2 if _on_railway else min(4, multiprocessing.cpu_count() * 2 + 1)))
 threads = int(os.getenv("GUNICORN_THREADS", "4"))     # AI calls are I/O bound
 worker_class = "gthread"
 timeout = int(os.getenv("GUNICORN_TIMEOUT", "60"))

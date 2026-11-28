@@ -68,17 +68,51 @@ def create_app(config_class=None) -> Flask:
             from app.core.app_key import ensure_persistent_secret
 
             ensure_persistent_secret(app)
-        try:
-            seed_defaults()
-            FileService.migrate_public_uploads()
-        except (OperationalError, ProgrammingError) as exc:  # schema not migrated yet
-            db.session.rollback()
-            log.warning("bootstrap skipped — database schema missing; run `flask db upgrade` (%s)", str(exc).splitlines()[0][:160])
+        if not _running_cli():  # CLI commands (migrations, admin tools) must not seed or start jobs
+            try:
+                seed_defaults()
+                FileService.migrate_public_uploads()
+            except (OperationalError, ProgrammingError) as exc:  # schema not migrated yet
+                db.session.rollback()
+                log.warning("bootstrap skipped — database schema missing; run `flask db upgrade` (%s)", str(exc).splitlines()[0][:160])
+        _log_boot_summary(app, secret_source="database" if auto_secret else "environment")
 
-    from app.core.scheduler import start_scheduler
+    if not _running_cli():
+        from app.core.scheduler import start_scheduler
 
-    start_scheduler(app)
+        start_scheduler(app)
     return app
+
+
+def _running_cli() -> bool:
+    """True inside `flask …` commands (Flask sets FLASK_RUN_FROM_CLI), false under gunicorn/tests."""
+    import os
+
+    return os.environ.get("FLASK_RUN_FROM_CLI") == "true"
+
+
+def _log_boot_summary(app: Flask, *, secret_source: str) -> None:
+    """One line per process describing the effective configuration and where it came from (no secret values)."""
+    import os
+
+    from app.ai import get_ai
+    from app.extensions import db
+    from config import PLATFORM_MAPPED
+
+    def origin(key: str) -> str:
+        return "railway" if key in PLATFORM_MAPPED else ("env" if os.environ.get(key) else "default")
+
+    summary = {
+        "env": app.config.get("APP_ENV"), "version": app.config.get("APP_VERSION"),
+        "database": f"{db.engine.dialect.name} ({origin('DATABASE_URL')})",
+        "secret_key": secret_source, "public_url": f"{app.config.get('PUBLIC_BASE_URL') or '-'} ({origin('PUBLIC_BASE_URL')})",
+        "uploads": f"{app.config.get('UPLOAD_FOLDER')} ({origin('UPLOAD_FOLDER')})",
+        "ai": [p["name"] for p in get_ai().status()] or "rules-only (set GROQ_API_KEY / GEMINI_API_KEY)",
+        "mail": "smtp" if app.config.get("MAIL_SERVER") else "console (set MAIL_SERVER)",
+        "metrics": "token-protected" if app.config.get("METRICS_TOKEN") else ("disabled (set METRICS_TOKEN)" if app.config.get("APP_ENV") == "production" else "open (dev)"),
+        "auto_mapped": sorted(PLATFORM_MAPPED) or "-",
+    }
+    log.info("boot: %s", " | ".join(f"{k}={v}" for k, v in summary.items()), extra={"ctx": {"boot": summary}})
 
 
 def _register_blueprints(app: Flask) -> None:
@@ -144,6 +178,14 @@ def _register_guards(app: Flask) -> None:
 
 def _register_cli(app: Flask) -> None:
     import click
+
+    @app.cli.command("bootstrap")
+    def bootstrap():
+        """Seed default data and the first super admin (idempotent; run after `db upgrade`)."""
+        from app.services.bootstrap_service import seed_defaults
+
+        seed_defaults()
+        click.echo("bootstrap complete")
 
     @app.cli.command("sla-scan")
     def sla_scan():

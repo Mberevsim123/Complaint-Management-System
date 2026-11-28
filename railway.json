@@ -3,10 +3,21 @@
   "build": {
     "builder": "DOCKERFILE",
     "dockerfilePath": "Dockerfile",
-    "watchPatterns": ["app/**", "migrations/**", "requirements.txt", "Dockerfile", "docker-entrypoint.sh", "gunicorn.conf.py", "config.py", "wsgi.py"]
+    "watchPatterns": [
+      "app/**",
+      "migrations/**",
+      "requirements.txt",
+      "Dockerfile",
+      "docker-entrypoint.sh",
+      "gunicorn.conf.py",
+      "config.py",
+      "wsgi.py"
+    ]
   },
   "deploy": {
-    "preDeployCommand": ["flask --app wsgi db upgrade"],
+    "preDeployCommand": [
+      "/app/docker-entrypoint.sh release"
+    ],
     "healthcheckPath": "/healthz",
     "healthcheckTimeout": 120,
     "restartPolicyType": "ON_FAILURE",

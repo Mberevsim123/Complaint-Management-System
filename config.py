@@ -29,6 +29,7 @@ def platform_defaults(environ) -> dict[str, str]:
     derived["TRUST_PROXY_HOPS"] = "1"            # Railway terminates TLS at its edge proxy
     derived["SCHEDULER_ENABLED"] = "true"        # SLA scanner is idempotent, safe on every replica
     derived["LOG_JSON"] = "true"
+    derived["WEB_CONCURRENCY"] = "2"             # sensible default for Railway's standard instances
     if environ.get("RAILWAY_PUBLIC_DOMAIN"):
         derived["PUBLIC_BASE_URL"] = f"https://{environ['RAILWAY_PUBLIC_DOMAIN']}"
     if environ.get("RAILWAY_VOLUME_MOUNT_PATH"):
@@ -49,7 +50,8 @@ def platform_defaults(environ) -> dict[str, str]:
     return {k: v for k, v in derived.items() if not environ.get(k)}
 
 
-for _key, _value in platform_defaults(os.environ).items():
+PLATFORM_MAPPED: dict[str, str] = platform_defaults(os.environ)   # what was auto-derived (for the boot summary)
+for _key, _value in PLATFORM_MAPPED.items():
     os.environ[_key] = _value
 
 _PLACEHOLDER_SECRETS = {"", "dev-secret-key", "change-this-secret-key"}

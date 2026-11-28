@@ -6,6 +6,8 @@ import secrets
 import string
 
 from flask import current_app
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models import ComplaintCategory, Department, KnowledgeBaseArticle, User
@@ -35,24 +37,25 @@ def _random_password(length: int = 16) -> str:
             return candidate
 
 
-def _ensure_super_admin() -> None:
+def _ensure_super_admin() -> dict | None:
+    """Create the first super admin if none exists. Returns details to log *after* commit."""
     config = current_app.config
     if User.query.filter(User.role.in_(["admin", "super_admin"])).first() is None:
+        generated = not config.get("ADMIN_PASSWORD")
         password = config.get("ADMIN_PASSWORD") or _random_password()
-        admin = User(full_name=config.get("ADMIN_NAME") or "System Administrator", email=config.get("ADMIN_EMAIL", "admin@example.com").lower(),
+        admin = User(full_name=config.get("ADMIN_NAME") or "System Administrator",
+                     email=(config.get("ADMIN_EMAIL") or "admin@example.com").lower(),
                      role="super_admin", department="Administration", must_change_password=True)
         admin.set_password(password)
         db.session.add(admin)
-        if not config.get("ADMIN_PASSWORD"):
-            log.warning("bootstrap: created super admin %s with one-time password: %s  (change it at first sign-in)",
-                        admin.email, password)
-        return
+        return {"email": admin.email, "password": password if generated else None}
     # Upgrade path: promote the earliest admin if no super admin exists yet.
     if User.query.filter_by(role="super_admin").first() is None:
         first = User.query.filter_by(role="admin").order_by(User.id).first()
         if first:
             first.role = "super_admin"
             log.info("bootstrap: promoted %s to super_admin", first.email)
+    return None
 
 
 def _secure_existing_accounts() -> None:
@@ -64,7 +67,16 @@ def _secure_existing_accounts() -> None:
             log.warning("bootstrap: %s still uses the published default password — a change is now required", admin.email)
 
 
-def seed_defaults() -> None:
+BOOTSTRAP_LOCK_ID = 7_245_190_001  # arbitrary, app-wide PostgreSQL advisory lock id
+
+
+def _seed_once() -> dict | None:
+    from app.models import SystemSetting
+
+    if db.engine.dialect.name == "postgresql":
+        # Serialise concurrent boots (several gunicorn workers / replicas): the lock is held
+        # until this transaction commits, so the second process sees the first one's rows.
+        db.session.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": BOOTSTRAP_LOCK_ID})
     for name in DEFAULT_CATEGORIES:
         if not ComplaintCategory.query.filter_by(name=name).first():
             db.session.add(ComplaintCategory(name=name, description=f"{name} related complaints", is_active=True))
@@ -74,8 +86,35 @@ def seed_defaults() -> None:
     for title, keywords, solution in DEFAULT_KB:
         if not KnowledgeBaseArticle.query.filter_by(title=title).first():
             db.session.add(KnowledgeBaseArticle(title=title, keywords=keywords, solution=solution, is_active=True))
+    for key, value in SettingsService.DEFAULTS.items():
+        if not SystemSetting.query.filter_by(key=key).first():
+            db.session.add(SystemSetting(key=key, value=value))
     db.session.flush()
-    _ensure_super_admin()
+    created = _ensure_super_admin()
     _secure_existing_accounts()
-    db.session.commit()
-    SettingsService.set_many({k: SettingsService.get(k, v) for k, v in SettingsService.DEFAULTS.items()})
+    db.session.commit()  # single transaction: all defaults or nothing
+    return created
+
+
+def seed_defaults(attempts: int = 3) -> None:
+    """Idempotent, concurrency-safe first-run seeding. Never raises on a lost race."""
+    for attempt in range(1, attempts + 1):
+        try:
+            created = _seed_once()
+            break
+        except IntegrityError:
+            db.session.rollback()  # another process inserted the same defaults first — re-check
+            if attempt == attempts:
+                log.warning("bootstrap: defaults are being created by another process; skipping")
+                return
+    else:  # pragma: no cover
+        return
+    if created:
+        if created["password"]:
+            log.warning("bootstrap: ════ SUPER ADMIN CREATED ════ email=%s  one-time password=%s  "
+                        "(sign in at /auth/admin/login; you must change it immediately)", created["email"], created["password"])
+        else:
+            log.warning("bootstrap: ════ SUPER ADMIN CREATED ════ email=%s using ADMIN_PASSWORD "
+                        "(must be changed at first sign-in)", created["email"])
+    if User.query.filter_by(role="super_admin", account_status="active").first() is None:
+        log.error("bootstrap: no active super admin exists — run `flask --app wsgi create-admin --email you@example.com`")

@@ -1,20 +1,27 @@
 #!/bin/sh
-# Container entrypoint: optional migrations, then the web server.
-# On Railway, migrations run once per deploy via `preDeployCommand` (railway.json),
-# so RUN_MIGRATIONS=0 there; plain `docker run` defaults to migrating on start.
+# Container entrypoint.
+#   docker-entrypoint.sh          → (optional) release steps, then the web server
+#   docker-entrypoint.sh release  → release steps only: migrate + seed, exit (Railway preDeployCommand)
+# Release steps run in ONE process before any web worker starts, so first-run seeding never races.
 set -e
 
-# Informational pre-flight: the app auto-configures missing values (see config.platform_defaults).
-[ -z "${SECRET_KEY:-}" ] && echo "entrypoint: SECRET_KEY not set — a unique app key will be generated and stored in the database"
-[ -z "${DATABASE_URL:-}" ] && echo "entrypoint: DATABASE_URL not set — using Railway PG* variables, a volume SQLite file, or (last resort) ephemeral SQLite"
-
-if [ "${RUN_MIGRATIONS:-1}" = "1" ]; then
-  echo "entrypoint: applying database migrations"
+release() {
+  echo "release: applying database migrations"
   flask --app wsgi db upgrade
+  echo "release: seeding defaults / first super admin"
+  flask --app wsgi bootstrap
+}
+
+[ -z "${SECRET_KEY:-}" ] && echo "entrypoint: SECRET_KEY not set — a unique app key is generated once and stored in the database"
+[ -z "${DATABASE_URL:-}" ] && echo "entrypoint: DATABASE_URL not set — auto-mapping Railway PG* variables / volume SQLite"
+
+if [ "${1:-web}" = "release" ]; then
+  release
+  exit 0
 fi
 
-if [ -n "${UPLOAD_FOLDER:-}" ] && [ ! -w "${UPLOAD_FOLDER}" ] 2>/dev/null; then
-  mkdir -p "${UPLOAD_FOLDER}" 2>/dev/null || echo "entrypoint: WARNING upload folder ${UPLOAD_FOLDER} is not writable"
+if [ "${RUN_MIGRATIONS:-1}" = "1" ]; then
+  release
 fi
 
 exec gunicorn -c gunicorn.conf.py wsgi:app

@@ -42,7 +42,9 @@ Without a database variable or a volume, data is stored in the container and **l
    (`.env.production.example` in the repo is the secret-free template.)
 4. **Persistent uploads**: service → *Settings* → *Volumes* → *Add volume*, mount path **`/app/instance/uploads`**.
    `RAILWAY_RUN_UID=0` (already in the variables) lets the container write to the volume.
-5. **Public URL**: service → *Settings* → *Networking* → *Generate domain*.
+5. **Public URL**: service → *Settings* → *Networking* → *Public Networking* → *Generate Domain*. Use the port from the deploy log line
+   `Listening at: http://0.0.0.0:<port>`. Railway injects `PORT=8080`. Don't open `*.railway.internal` in a browser; that's the
+   private network address.
 6. **Let CI control deploys** (so tests always run first). Pick **one** option:
    * **A — GitHub Actions deploys (recommended):** service → *Settings* → *Source* → **disconnect the repo** so Railway
      doesn't build on its own. Then:
@@ -60,10 +62,15 @@ Without a database variable or a volume, data is stored in the container and **l
 git push origin main     # pipeline runs; on green it deploys automatically
 ```
 
-On each deploy Railway runs `flask --app wsgi db upgrade` (the `preDeployCommand` in `railway.json`), then starts
-gunicorn on `$PORT` and waits for **`/healthz`**. If the health check fails, the previous version keeps serving traffic.
+On each deploy Railway runs the **release step** once (`/app/docker-entrypoint.sh release`: `db upgrade` then `bootstrap`),
+in a single process **before** any web worker starts, so first-run seeding can never race. Workers re-check the defaults
+under a PostgreSQL advisory lock as a second safety net. Gunicorn then serves on `$PORT` and Railway waits for **`/healthz`**.
 
-**First sign-in:** `https://<domain>/auth/admin/login` with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. You'll be asked to set a new
+Every process logs a `boot:` line showing where each setting came from (no secret values), for example
+`boot: env=production | database=postgresql (env) | secret_key=database | public_url=https://… (railway) | ai=['groq', 'gemini'] | …`. If the health check fails, the previous version keeps serving traffic.
+
+**First sign-in:** look for `════ SUPER ADMIN CREATED ════` in the deploy logs. Without `ADMIN_*` variables it shows the
+one-time password for `admin@example.com`.  `https://<domain>/auth/admin/login` with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. You'll be asked to set a new
 password immediately. After that, remove `ADMIN_PASSWORD` from the Railway variables (it's only used on first boot).
 
 ## 3. Observability
