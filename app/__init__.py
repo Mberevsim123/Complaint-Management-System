@@ -17,6 +17,10 @@ _PASSWORD_CHANGE_ALLOWED = {"auth.change_password", "auth.logout", "static", "he
 
 
 def create_app(config_class=None) -> Flask:
+    import mimetypes
+
+    mimetypes.add_type("application/manifest+json", ".webmanifest")
+    mimetypes.add_type("image/svg+xml", ".svg")
     from app.ai import init_ai
     from app.core.http import init_http
     from app.core.logging import configure_logging

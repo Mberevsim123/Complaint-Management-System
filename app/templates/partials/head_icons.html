@@ -1,0 +1,9 @@
+{#- Browser tab icon, home-screen icons and theme colour. Included by every layout's <head>. -#}
+<link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+<link rel="icon" href="{{ url_for('static', filename='img/favicon-32.png') }}" type="image/png" sizes="32x32">
+<link rel="icon" href="{{ url_for('static', filename='img/favicon-16.png') }}" type="image/png" sizes="16x16">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}" sizes="180x180">
+<link rel="manifest" href="{{ url_for('static', filename='site.webmanifest') }}">
+<meta name="theme-color" content="#0f766e">
+<meta name="application-name" content="{{ app_name }}">
+<meta name="apple-mobile-web-app-title" content="{{ app_name }}">
