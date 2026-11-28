@@ -1,7 +1,7 @@
 # Runtime
 Flask==3.1.3
 Flask-SQLAlchemy==3.1.1
-Flask-Migrate==4.0.7
+Flask-Migrate==4.1.0
 Flask-Login==0.6.3
 Flask-WTF==1.2.1
 WTForms==3.1.2
