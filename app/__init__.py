@@ -8,7 +8,7 @@ from flask_login import current_user
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import get_config, resolve_secret_key, validate_production
+from config import AUTO_SECRET, get_config, resolve_secret_key, validate_production
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +25,11 @@ def create_app(config_class=None) -> Flask:
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_object(config_class or get_config())
     app.config["SECRET_KEY"] = resolve_secret_key(app.config)
+    auto_secret = app.config["SECRET_KEY"] == AUTO_SECRET
+    if auto_secret:  # temporary until the persistent key is loaded from the database below
+        import secrets
+
+        app.config["SECRET_KEY"] = secrets.token_hex(32)
     validate_production(app.config)
     if not app.config.get("UPLOAD_FOLDER"):
         app.config["UPLOAD_FOLDER"] = f"{app.instance_path}/uploads"
@@ -59,6 +64,10 @@ def create_app(config_class=None) -> Flask:
 
         if app.config.get("AUTO_CREATE_SCHEMA"):
             sync_schema(db)
+        if auto_secret:
+            from app.core.app_key import ensure_persistent_secret
+
+            ensure_persistent_secret(app)
         try:
             seed_defaults()
             FileService.migrate_public_uploads()

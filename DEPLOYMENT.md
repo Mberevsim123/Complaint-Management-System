@@ -13,6 +13,24 @@ push ─┬─ Lint ──────────────┐
 
 ---
 
+## 0. Zero-config boot — what the app sets up by itself on Railway
+
+The container detects Railway (`RAILWAY_*` variables) and fills in everything you haven't set. **Explicit variables
+always take priority.**
+
+| Setting | Automatic value on Railway |
+|---|---|
+| `SECRET_KEY` (app key) | Generated **once** (256-bit), stored in the database and shared by every worker, replica and redeploy, so it's unique per installation and logins survive restarts |
+| `DATABASE_URL` | `DATABASE_PRIVATE_URL` / `DATABASE_PUBLIC_URL`, otherwise built from `PGHOST`/`PGUSER`/`PGPASSWORD`/`PGDATABASE`, otherwise SQLite on the attached volume |
+| `PUBLIC_BASE_URL` | `https://$RAILWAY_PUBLIC_DOMAIN` (used in email links) |
+| `UPLOAD_FOLDER` | `$RAILWAY_VOLUME_MOUNT_PATH/uploads` |
+| `APP_ENV`, `TRUST_PROXY_HOPS`, `LOG_JSON`, `SCHEDULER_ENABLED`, `APP_VERSION` | `production`, `1`, `true`, `true`, the git commit SHA |
+| First super admin | `ADMIN_EMAIL`/`ADMIN_PASSWORD` if set, otherwise `admin@example.com` with a **one-time password printed in the deploy logs** (must be changed at first sign-in) |
+
+**Minimum for a durable production setup:** add a PostgreSQL service and give the web service one variable,
+`DATABASE_URL=${{Postgres.DATABASE_URL}}`. Add `GROQ_API_KEY`/`GEMINI_API_KEY` for AI; without them Atlas runs on rules.
+Without a database variable or a volume, data is stored in the container and **lost on redeploy** (a warning is logged).
+
 ## 1. One-time Railway setup (≈10 minutes)
 
 1. **Create a project** at railway.com → *New Project* → *Deploy from GitHub repo* → `Mberevsim123/Complaint-Management-System`.

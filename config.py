@@ -15,6 +15,43 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
+def platform_defaults(environ) -> dict[str, str]:
+    """Derive settings from the hosting platform's built-in variables (Railway today).
+
+    Returns only keys the operator has NOT set themselves — explicit variables always win.
+    """
+    on_railway = any(k.startswith("RAILWAY_") for k in environ)
+    derived: dict[str, str] = {}
+    if not on_railway:
+        return derived
+    derived["APP_ENV"] = "production"
+    derived["TRUST_PROXY_HOPS"] = "1"            # Railway terminates TLS at its edge proxy
+    derived["SCHEDULER_ENABLED"] = "true"        # SLA scanner is idempotent, safe on every replica
+    derived["LOG_JSON"] = "true"
+    if environ.get("RAILWAY_PUBLIC_DOMAIN"):
+        derived["PUBLIC_BASE_URL"] = f"https://{environ['RAILWAY_PUBLIC_DOMAIN']}"
+    if environ.get("RAILWAY_VOLUME_MOUNT_PATH"):
+        derived["UPLOAD_FOLDER"] = environ["RAILWAY_VOLUME_MOUNT_PATH"].rstrip("/") + "/uploads"
+    # Database: explicit URL → Railway private/public URL aliases → libpq PG* variables.
+    for alias in ("DATABASE_PRIVATE_URL", "DATABASE_PUBLIC_URL", "POSTGRES_URL", "PGURL"):
+        if environ.get(alias):
+            derived["DATABASE_URL"] = environ[alias]
+            break
+    else:
+        if all(environ.get(k) for k in ("PGHOST", "PGUSER", "PGPASSWORD", "PGDATABASE")):
+            from urllib.parse import quote
+
+            derived["DATABASE_URL"] = (f"postgresql://{quote(environ['PGUSER'])}:{quote(environ['PGPASSWORD'], safe='')}"
+                                       f"@{environ['PGHOST']}:{environ.get('PGPORT', '5432')}/{environ['PGDATABASE']}")
+        elif environ.get("RAILWAY_VOLUME_MOUNT_PATH"):
+            derived["DATABASE_URL"] = f"sqlite:///{environ['RAILWAY_VOLUME_MOUNT_PATH'].rstrip('/')}/complaints.db"
+    return {k: v for k, v in derived.items() if not environ.get(k)}
+
+
+for _key, _value in platform_defaults(os.environ).items():
+    os.environ[_key] = _value
+
 _PLACEHOLDER_SECRETS = {"", "dev-secret-key", "change-this-secret-key"}
 
 
@@ -170,14 +207,24 @@ def validate_production(config) -> None:
     """Fail fast on unsafe production configuration instead of degrading silently."""
     if config.get("APP_ENV") != "production":
         return
+    uri = config.get("SQLALCHEMY_DATABASE_URI", "")
     if not os.getenv("DATABASE_URL"):
-        raise RuntimeError("DATABASE_URL must be set in production (e.g. the Railway PostgreSQL connection string).")
-    if config.get("SQLALCHEMY_DATABASE_URI", "").startswith("sqlite"):
-        warnings.warn("Production is using SQLite; use PostgreSQL for concurrent workers.", stacklevel=2)
+        warnings.warn("DATABASE_URL is not set — falling back to SQLite inside the container, which is EPHEMERAL. "
+                      "On Railway add a PostgreSQL service and set DATABASE_URL=${{Postgres.DATABASE_URL}}.", stacklevel=2)
+    elif uri.startswith("sqlite"):
+        warnings.warn("Production is using SQLite; PostgreSQL is recommended for concurrent workers.", stacklevel=2)
+
+
+AUTO_SECRET = "__auto__"  # noqa: S105 - sentinel meaning "generate and persist a key", not a secret
 
 
 def resolve_secret_key(config) -> str:
-    """Return a usable secret key from a config mapping; refuse to boot production without a real one."""
+    """Return the configured secret key.
+
+    In production, an absent key returns :data:`AUTO_SECRET`: the app then generates a unique key
+    once and persists it in the database (shared by every worker / replica / redeploy).
+    Placeholders and short keys are always rejected.
+    """
     key = config.get("SECRET_KEY") or ""
     production = config.get("APP_ENV") == "production"
     if key and key not in _PLACEHOLDER_SECRETS and not key.startswith("<"):
@@ -185,9 +232,9 @@ def resolve_secret_key(config) -> str:
             raise RuntimeError("SECRET_KEY is too short for production (use at least 32 random characters).")
         return key
     if production:
-        raise RuntimeError(
-            "SECRET_KEY is not set (or is a template placeholder). Set it in the platform's environment variables — "
-            "on Railway: web service → Variables → paste deploy/railway.production.env → Deploy. "
-            'Generate one with: python -c "import secrets; print(secrets.token_hex(32))"')
+        if key.startswith("<") or (key and key not in _PLACEHOLDER_SECRETS):
+            raise RuntimeError("SECRET_KEY looks like a template placeholder — remove it to auto-generate one, "
+                               'or set a real value: python -c "import secrets; print(secrets.token_hex(32))"')
+        return AUTO_SECRET
     warnings.warn("SECRET_KEY is not set; using an ephemeral key (sessions reset on restart).", stacklevel=2)
     return secrets.token_hex(32)

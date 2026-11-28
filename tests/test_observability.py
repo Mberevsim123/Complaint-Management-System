@@ -37,20 +37,13 @@ def test_metrics_disabled_in_production_without_token(app):
     assert app.test_client().get("/metrics").status_code == 404
 
 
-def test_production_requires_database_url_and_secret(monkeypatch):
+def test_production_without_database_url_warns_and_falls_back(monkeypatch):
     class Prod(TestingConfig):
         APP_ENV = "production"
 
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    with pytest.raises(RuntimeError, match="DATABASE_URL"):
+    with pytest.warns(UserWarning, match="EPHEMERAL"):
         create_app(Prod)
-
-    class ProdNoSecret(Prod):
-        SECRET_KEY = ""
-
-    monkeypatch.setenv("DATABASE_URL", "sqlite://")
-    with pytest.raises(RuntimeError, match="SECRET_KEY"):
-        create_app(ProdNoSecret)
 
 
 def test_json_logs_carry_request_context(app, capsys):
@@ -84,10 +77,66 @@ def test_ai_fallback_is_counted(app):
     assert metrics.AI_FALLBACKS._value.get() == before + 1
 
 
-@pytest.mark.parametrize("secret", ["", "change-this-secret-key", '<python -c "import secrets">', "short-key"])
-def test_production_rejects_missing_placeholder_or_short_secret(secret):
+@pytest.mark.parametrize("secret", ['<python -c "import secrets">', "short-key"])
+def test_production_rejects_placeholder_or_short_secret(secret):
     from config import resolve_secret_key
 
     with pytest.raises(RuntimeError):
         resolve_secret_key({"APP_ENV": "production", "SECRET_KEY": secret})
+
+
+@pytest.mark.parametrize("secret", ["", "change-this-secret-key"])
+def test_production_missing_secret_switches_to_auto(secret):
+    from config import AUTO_SECRET, resolve_secret_key
+
+    assert resolve_secret_key({"APP_ENV": "production", "SECRET_KEY": secret}) == AUTO_SECRET
     assert len(resolve_secret_key({"APP_ENV": "production", "SECRET_KEY": "a" * 64})) == 64
+
+
+def _prod_config(db_path, secret=""):
+    class Prod(TestingConfig):
+        APP_ENV = "production"
+        SECRET_KEY = secret
+        SQLALCHEMY_DATABASE_URI = f"sqlite:///{db_path}"
+        AUTO_CREATE_SCHEMA = True
+    return Prod
+
+
+def test_auto_app_key_is_unique_persistent_and_shared(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'p.db'}")
+    first = create_app(_prod_config(tmp_path / "p.db"))
+    second = create_app(_prod_config(tmp_path / "p.db"))   # another worker / a redeploy
+    key = first.config["SECRET_KEY"]
+    assert len(key) == 64 and key == second.config["SECRET_KEY"]
+    other = tmp_path / "other.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{other}")
+    assert create_app(_prod_config(other)).config["SECRET_KEY"] != key   # unique per installation
+
+
+def test_explicit_secret_key_wins(tmp_path, monkeypatch):
+    from app.core.app_key import KEY_NAME
+    from app.models import SystemSetting
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'e.db'}")
+    explicit = "e" * 64
+    app = create_app(_prod_config(tmp_path / "e.db", secret=explicit))
+    assert app.config["SECRET_KEY"] == explicit
+    with app.app_context():
+        assert SystemSetting.query.filter_by(key=KEY_NAME).first() is None
+
+
+def test_railway_variables_are_mapped_automatically():
+    from config import platform_defaults
+
+    env = {"RAILWAY_ENVIRONMENT_NAME": "production", "RAILWAY_PUBLIC_DOMAIN": "complaints.up.railway.app",
+           "RAILWAY_VOLUME_MOUNT_PATH": "/data", "PGHOST": "db.internal", "PGUSER": "app", "PGPASSWORD": "p@ss/word",
+           "PGDATABASE": "railway", "PGPORT": "5432"}
+    mapped = platform_defaults(env)
+    assert mapped["APP_ENV"] == "production" and mapped["TRUST_PROXY_HOPS"] == "1"
+    assert mapped["PUBLIC_BASE_URL"] == "https://complaints.up.railway.app"
+    assert mapped["UPLOAD_FOLDER"] == "/data/uploads"
+    assert mapped["DATABASE_URL"] == "postgresql://app:p%40ss%2Fword@db.internal:5432/railway"
+    assert platform_defaults({**env, "DATABASE_PRIVATE_URL": "postgresql://x"})["DATABASE_URL"] == "postgresql://x"
+    assert "DATABASE_URL" not in platform_defaults({**env, "DATABASE_URL": "postgresql://explicit"})  # explicit wins
+    assert platform_defaults({"RAILWAY_ENVIRONMENT_NAME": "p", "RAILWAY_VOLUME_MOUNT_PATH": "/data"})["DATABASE_URL"] == "sqlite:////data/complaints.db"
+    assert platform_defaults({"HOME": "/root"}) == {}  # not on Railway → nothing changes
