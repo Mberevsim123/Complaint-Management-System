@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Login | Smart Complaint</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="admin-login-body">
+  <main class="admin-login-shell">
+    <section class="admin-login-info">
+      <div class="brand-block mb-5">
+        <div class="brand-icon"><i class="bi bi-shield-lock"></i></div>
+        <div>
+          <div class="brand-title">Smart Complaint</div>
+          <small>Secure Admin Portal</small>
+        </div>
+      </div>
+      <h1>Command center for complaint resolution.</h1>
+      <p>Manage complaints, monitor departments, track urgent cases, and view analytics from one professional dashboard.</p>
+      <div class="admin-login-points">
+        <span><i class="bi bi-graph-up-arrow"></i> Advanced Analytics</span>
+        <span><i class="bi bi-bell"></i> Real-time Monitoring</span>
+        <span><i class="bi bi-lock"></i> Secure Role Access</span>
+        <span><i class="bi bi-kanban"></i> Workflow Management</span>
+      </div>
+    </section>
+    <section class="admin-login-card">
+      {% include 'partials/flash.html' %}
+      <h3>Admin Login</h3>
+      <p class="text-muted">Sign in with your administrator credentials.</p>
+      <form method="post" class="mt-4">
+        {{ form.hidden_tag() }}
+        <label class="form-label">Email Address</label>
+        <div class="input-group mb-3"><span class="input-group-text"><i class="bi bi-envelope"></i></span>{{ form.email(class='form-control', placeholder='admin@example.com') }}</div>
+        <label class="form-label">Password</label>
+        <div class="input-group mb-3"><span class="input-group-text"><i class="bi bi-lock"></i></span>{{ form.password(class='form-control', placeholder='••••••••') }}</div>
+        {{ form.submit(class='btn btn-admin-login w-100') }}
+      <div class="text-end mt-2"><a href="{{ url_for('auth.forgot_password') }}">Forgot Password?</a></div></form>
+      <div class="small text-center mt-4"><a href="{{ url_for('auth.login') }}">Go to complainant login</a></div>
+    </section>
+  </main>
+<script src="{{ url_for('static', filename='js/password-toggle.js') }}" defer></script>
+</body>
+</html>

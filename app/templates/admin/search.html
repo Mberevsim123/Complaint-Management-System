@@ -1,0 +1,30 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<div class="admin-page-head"><div><h2>Search</h2><p>{% if results.term %}Results for “{{ results.term }}”{% else %}Type at least two characters in the search bar.{% endif %}</p></div></div>
+
+<div class="panel-card mb-4">
+  <div class="panel-head"><h5>Tickets</h5><span class="badge-soft">{{ results.complaints|length }}</span></div>
+  <div class="recent-list">
+    {% for c in results.complaints %}
+    <a class="recent-item" href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}">
+      <div><strong>{{ c.ticket_id }} · {{ c.title }}</strong><small>{{ c.department }} · {{ c.status }} · {{ c.created_at|date }}</small></div>
+      <span class="priority-pill {{ c.priority|lower }}">{{ c.priority }}</span>
+    </a>
+    {% else %}<p class="text-muted mb-0">No matching tickets.</p>{% endfor %}
+  </div>
+</div>
+
+{% if current_user.can(Perm.USERS_MANAGE) %}
+<div class="panel-card">
+  <div class="panel-head"><h5>People</h5><span class="badge-soft">{{ results.users|length }}</span></div>
+  <div class="recent-list">
+    {% for u in results.users %}
+    <a class="recent-item" href="{{ url_for('admin.user_detail', user_id=u.id) }}">
+      <div><strong>{{ u.full_name }}</strong><small>{{ u.email }} · {{ u.role_label }}</small></div>
+      <span class="status-pill">{{ u.account_status|title }}</span>
+    </a>
+    {% else %}<p class="text-muted mb-0">No matching accounts.</p>{% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

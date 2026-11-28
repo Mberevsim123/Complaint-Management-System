@@ -1,0 +1,4 @@
+{% extends 'admin/base.html' %}{% block content %}
+<div class="admin-page-head"><div><h1 class="admin-title">Audit Logs</h1><p class="admin-subtitle">Track important admin and system actions.</p></div></div>
+<div class="admin-panel"><div class="table-responsive"><table class="table admin-table align-middle"><thead><tr><th>Date</th><th>Action</th><th>Details</th><th>Actor ID</th></tr></thead><tbody>{% for log in pagination.items %}<tr><td>{{ (log.created_at|dt) }}</td><td><span class="badge text-bg-dark">{{ log.action }}</span></td><td>{{ log.details }}</td><td>{{ log.actor_id or '-' }}</td></tr>{% else %}<tr><td colspan="4" class="text-center text-muted">No audit logs yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

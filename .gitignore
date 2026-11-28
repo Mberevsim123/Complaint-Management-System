@@ -1,0 +1,22 @@
+# environments & secrets
+venv/
+.venv/
+.env
+.env.*
+!.env.example
+!.env.production.example
+deploy/*.env
+
+# runtime data
+instance/
+app/static/uploads/
+*.db
+*.sqlite
+
+# caches & build output
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+test-results.xml
+.DS_Store

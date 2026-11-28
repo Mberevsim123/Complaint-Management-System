@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% from 'user/partials/macros.html' import empty %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block page_subtitle %}{{ unread_count }} unread · updates about your tickets and account{% endblock %}
+{% block content %}
+<section class="up-card">
+  <div class="up-toolbar">
+    <h2 class="h6 fw-bold mb-0">All notifications</h2>
+    <form method="post" action="{{ url_for('user.mark_notifications_read') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="up-btn up-btn--ghost up-btn--sm" type="submit" {{ 'disabled' if not unread_count }}><i class="bi bi-check2-all"></i> Mark all as read</button>
+    </form>
+  </div>
+  {% if notifications %}
+  <ul class="up-notes">
+    {% for n in notifications %}
+    {% set icon = 'bi-check2-circle' if 'resolved' in n.message|lower or 'feedback' in n.title|lower else 'bi-arrow-up-circle' if 'escalat' in n.title|lower else 'bi-key' if 'password' in n.title|lower else 'bi-chat-left-text' if 'repl' in n.message|lower or 'updated' in n.title|lower else 'bi-bell' %}
+    <li>
+      <a class="up-note {{ 'is-unread' if not n.is_read }}" href="{{ url_for('user.open_notification', notification_id=n.id) }}">
+        <span class="up-note__icon" aria-hidden="true"><i class="bi {{ icon }}"></i></span>
+        <span class="min-w-0">
+          <strong>{{ n.title }}{% if not n.is_read %}<span class="visually-hidden"> (unread)</span>{% endif %}</strong>
+          <p>{{ n.message }}</p>
+          <small>{{ n.created_at|dt }}</small>
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    {{ empty('bi-bell-slash', 'No notifications yet', "We'll let you know here as soon as anything happens on your tickets.") }}
+  {% endif %}
+</section>
+{% endblock %}

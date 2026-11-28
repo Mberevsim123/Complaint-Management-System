@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="user-landing-hero rounded-5 overflow-hidden">
+  <div class="row align-items-center g-5">
+    <div class="col-lg-7">
+      <span class="landing-badge"><i class="bi bi-stars me-2"></i>AI-Assisted Complaint Portal</span>
+      <h1 class="display-4 fw-bold mt-4">Smart Complaint Management System</h1>
+      <p class="lead mt-3">A simple, secure, and intelligent platform that helps complainants submit issues, track progress, and receive updates faster through AI-assisted complaint triage.</p>
+      <div class="landing-actions mt-4 d-flex flex-wrap gap-3">
+        <a class="btn btn-success btn-lg px-4" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right me-2"></i>User Login</a>
+        <a class="btn btn-outline-success btn-lg px-4" href="{{ url_for('auth.register') }}"><i class="bi bi-person-plus me-2"></i>Create Account</a>
+      </div>
+      <div class="landing-note mt-4">
+        <i class="bi bi-info-circle"></i>
+        <span>Use this portal to submit complaints, monitor ticket status, and get quicker support from the right department.</span>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="landing-visual-card">
+        <div class="visual-top">
+          <div><strong>Complaint Assistant</strong><small>Online now</small></div>
+          <span class="pulse-dot"></span>
+        </div>
+        <div class="chat-preview bot">Hello, please describe your complaint.</div>
+        <div class="chat-preview user">My portal payment is not reflecting.</div>
+        <div class="chat-preview bot">I detected this as Finance/ICT. Your ticket will be routed for review.</div>
+        <div class="ticket-preview">
+          <span>Tracking ID</span>
+          <strong>CMP-2026-001</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="row g-4 mt-4 user-landing-features">
+  <div class="col-md-4"><div class="feature-tile"><i class="bi bi-chat-dots"></i><h5>Submit Complaints</h5><p>Report academic, hostel, ICT, finance, security, or maintenance issues easily.</p></div></div>
+  <div class="col-md-4"><div class="feature-tile"><i class="bi bi-search"></i><h5>Track Progress</h5><p>Follow your complaint status from pending to resolved with a unique ticket ID.</p></div></div>
+  <div class="col-md-4"><div class="feature-tile"><i class="bi bi-robot"></i><h5>AI Triage</h5><p>The assistant helps categorize complaints and recommend the right urgency level.</p></div></div>
+</section>
+{% endblock %}

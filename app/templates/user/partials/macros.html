@@ -1,0 +1,39 @@
+{# Reusable complainant-portal components. #}
+{% macro status_pill(status) -%}
+  <span class="up-status up-status--{{ status|lower|replace(' ', '-') }}">{{ status }}</span>
+{%- endmacro %}
+
+{% macro priority_pill(priority) -%}
+  <span class="priority-pill {{ priority|lower }}">{{ priority }}</span>
+{%- endmacro %}
+
+{% set CATEGORY_ICONS = {"Academic": "bi-mortarboard", "Hostel": "bi-house-door", "ICT": "bi-laptop", "Finance": "bi-cash-coin",
+  "Security": "bi-shield-exclamation", "Maintenance": "bi-tools", "Administration": "bi-building", "Health Services": "bi-heart-pulse"} %}
+
+{% macro category_icon(name) -%}{{ CATEGORY_ICONS.get(name, 'bi-tag') }}{%- endmacro %}
+
+{% macro ticket_row(c) -%}
+  <li>
+    <a class="up-ticket" href="{{ url_for('user.track', ticket_id=c.ticket_id) }}">
+      <span class="up-ticket__icon" aria-hidden="true"><i class="bi {{ category_icon(c.category.name if c.category else '') }}"></i></span>
+      <span class="min-w-0">
+        <span class="up-ticket__title">{{ c.title }}</span>
+        <span class="up-ticket__meta"><code>{{ c.ticket_id }}</code> · {{ c.department }} · updated {{ c.updated_at|dt('%d %b, %H:%M') }}</span>
+      </span>
+      {{ status_pill(c.status) }}
+    </a>
+  </li>
+{%- endmacro %}
+
+{% macro empty(icon, heading, text, action_url=None, action_label=None) -%}
+  <div class="up-empty">
+    <i class="bi {{ icon }}" aria-hidden="true"></i>
+    <h3>{{ heading }}</h3>
+    <p class="mb-3">{{ text }}</p>
+    {% if action_url %}<a class="up-btn up-btn--primary up-btn--sm" href="{{ action_url }}">{{ action_label }}</a>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro field_errors(field) -%}
+  {% for e in field.errors %}<div class="up-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}
+{%- endmacro %}

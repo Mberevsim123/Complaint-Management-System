@@ -1,0 +1,89 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<div class="admin-page-head">
+  <div>
+    <h2>{{ complaint.ticket_id }} {% if complaint.is_overdue %}<span class="badge text-bg-danger align-middle fs-6">Past SLA</span>{% elif complaint.is_paused %}<span class="badge text-bg-secondary align-middle fs-6">SLA paused</span>{% endif %}</h2>
+    <p>{{ complaint.title }}</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('admin.complaints') }}"><i class="bi bi-arrow-left me-1"></i>Back</a>
+</div>
+
+{% if complaint.merged_into %}
+<div class="alert alert-info"><i class="bi bi-intersect me-1"></i>Merged into <a href="{{ url_for('admin.complaint_detail', complaint_id=complaint.merged_into.id) }}">{{ complaint.merged_into.ticket_id }}</a>.</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="panel-card">
+      <h5>Complaint Details</h5><hr>
+      <p style="white-space: pre-wrap">{{ complaint.description }}</p>
+      <div class="detail-grid">
+        <span>Complainant<b>{{ complaint.user.full_name }}</b></span>
+        <span>Category<b>{{ complaint.category.name }}</b></span>
+        <span>Priority<b><span class="badge priority-{{ complaint.priority|lower }}">{{ complaint.priority }}</span></b></span>
+        <span>Status<b>{{ complaint.status }}</b></span>
+        <span>Department<b>{{ complaint.department }}</b></span>
+        <span>Assignee<b>{{ complaint.assignee.full_name if complaint.assignee else 'Unassigned' }}</b></span>
+        <span>SLA Due<b>{{ complaint.sla_due_at|dt }}</b></span>
+        <span>Sentiment<b>{{ complaint.sentiment }}</b></span>
+        {% if complaint.satisfaction_rating %}<span>Satisfaction<b>{% for i in range(5) %}<i class="bi {{ 'bi-star-fill text-warning' if i < complaint.satisfaction_rating else 'bi-star text-muted' }}"></i>{% endfor %}</b>{% if complaint.satisfaction_comment %}<small class="d-block mt-1">“{{ complaint.satisfaction_comment }}”</small>{% endif %}</span>{% endif %}
+        {% if complaint.reopened_count %}<span>Reopened<b>{{ complaint.reopened_count }}×</b></span>{% endif %}
+      </div>
+    </div>
+
+    <div class="panel-card mt-4" data-copilot="{{ url_for('api.copilot', complaint_id=complaint.id) }}">
+      <div class="panel-head"><h5 class="mb-0"><i class="bi bi-stars me-1"></i>AI Copilot</h5>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copilot-run><i class="bi bi-magic me-1"></i>Summarise &amp; draft reply</button></div>
+      <div data-copilot-output class="text-muted small">Get a case summary, a recommended next step and a drafted reply you can edit before sending.</div>
+    </div>
+
+    <div class="panel-card mt-4"><h5>Attachments</h5>
+      {% for a in complaint.attachments %}<a class="btn btn-sm btn-outline-primary me-2 mb-2" href="{{ url_for('files.download', attachment_id=a.id) }}" target="_blank" rel="noopener"><i class="bi bi-paperclip"></i> {{ a.original_filename }}</a>{% else %}<p class="text-muted mb-0">No attachment uploaded.</p>{% endfor %}
+    </div>
+
+    <div class="panel-card mt-4"><h5>Ticket Timeline</h5>
+      <div class="timeline">{% for item in complaint.timeline %}<div class="timeline-item"><b>{{ item.title }}{% if item.is_internal %} <span class="badge text-bg-secondary">internal</span>{% endif %}</b><small>{{ item.created_at|dt }}{% if item.actor %} · {{ item.actor.full_name }}{% endif %}</small><p>{{ item.note }}</p></div>{% else %}<p class="text-muted">No timeline yet.</p>{% endfor %}</div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="panel-card">
+      <h5>Update / Reply</h5>
+      <form method="post" class="mt-3">
+        {{ form.hidden_tag() }}
+        <div class="row g-2">
+          <div class="col-6">{{ form.status.label(class='form-label') }}{{ form.status(class='form-select') }}</div>
+          <div class="col-6">{{ form.assignee_id.label(class='form-label') }}{{ form.assignee_id(class='form-select') }}</div>
+          {% if current_user.can(Perm.COMPLAINTS_RECLASSIFY) %}
+          <div class="col-6">{{ form.category_id.label(class='form-label') }}{{ form.category_id(class='form-select') }}<small class="text-muted">Corrections train the AI.</small></div>
+          {% endif %}
+          {% if current_user.can(Perm.COMPLAINTS_ASSIGN) %}
+          <div class="col-6">{{ form.department_id.label(class='form-label') }}{{ form.department_id(class='form-select') }}</div>
+          {% endif %}
+        </div>
+        <div class="mt-3">{{ form.message.label(class='form-label') }}{{ form.message(class='form-control', rows='5', **{'data-copilot-target': ''}) }}</div>
+        <div class="form-check mt-2">{{ form.internal(class='form-check-input') }}{{ form.internal.label(class='form-check-label small') }}</div>
+        {% for field in [form.status, form.message, form.assignee_id, form.category_id, form.department_id] %}{% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}{% endfor %}
+        {{ form.submit(class='btn btn-primary w-100 mt-3') }}
+      </form>
+    </div>
+
+    {% if can_merge and not complaint.merged_into_id %}
+    <div class="panel-card mt-4">
+      <h5>Merge Duplicate</h5>
+      <form method="post" action="{{ url_for('admin.merge_complaint', complaint_id=complaint.id) }}" class="d-flex gap-2" data-confirm="Close this ticket as a duplicate of the target ticket?">
+        {{ merge_form.hidden_tag() }}
+        {{ merge_form.target_ticket(class='form-control', placeholder='CMP-2026-000000', **{'aria-label': 'Target ticket ID'}) }}
+        <button class="btn btn-outline-danger text-nowrap"><i class="bi bi-intersect me-1"></i>Merge</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="panel-card mt-4"><h5>Conversation</h5>
+      {% for r in complaint.responses %}
+      <div class="reply-box {{ 'border-start border-4 border-warning ps-2' if r.is_internal }}"><b>{{ r.responder.full_name }}</b>{% if r.is_internal %} <span class="badge text-bg-warning">Internal note</span>{% endif %}<small>{{ r.created_at|dt }}</small><p style="white-space: pre-wrap">{{ r.message }}</p></div>
+      {% else %}<p class="text-muted">No conversation yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

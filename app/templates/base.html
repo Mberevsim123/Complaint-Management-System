@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ title or app_name }}{% endblock %} · {{ app_name }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% if portal_mode %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/assistant.css') }}">
+  {% endif %}
+  {% block head %}{% endblock %}
+</head>
+{% if portal_mode %}
+{# ═══════════════ Complainant portal: sidebar shell ═══════════════ #}
+{% set ep = request.endpoint %}
+{% macro nav(endpoint, icon, label, active_on=(), badge=None, args={}) -%}
+  {%- set here = request.endpoint -%}
+  <a class="up-nav__link {{ 'is-active' if here == endpoint or here in active_on }}" href="{{ url_for(endpoint, **args) }}"
+     {% if here == endpoint %}aria-current="page"{% endif %}>
+    <i class="bi {{ icon }}" aria-hidden="true"></i><span>{{ label }}</span>
+    {% if badge %}<span class="up-nav__badge">{{ badge }}</span>{% endif %}
+  </a>
+{%- endmacro %}
+<body class="up-body" data-page="{{ ep }}">
+<a class="visually-hidden-focusable up-skip" href="#up-main">Skip to content</a>
+<div class="up-shell" data-up-shell>
+  <aside class="up-sidebar" id="upSidebar" aria-label="Main navigation">
+    <a class="up-brand" href="{{ url_for('user.dashboard') }}">
+      <span class="up-brand__mark" aria-hidden="true"><i class="bi bi-chat-square-dots"></i></span>
+      <span><span class="up-brand__name">{{ app_name }}</span><small>Complainant Portal</small></span>
+    </a>
+
+    <a class="up-cta" href="{{ url_for('user.new_complaint') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> New complaint</a>
+
+    <nav class="up-nav">
+      <p class="up-nav__label">Workspace</p>
+      {{ nav('user.dashboard', 'bi-grid-1x2', 'Dashboard') }}
+      {{ nav('user.complaints', 'bi-ticket-detailed', 'My complaints', active_on=('user.track',), badge=open_tickets or None) }}
+      {{ nav('user.notifications', 'bi-bell', 'Notifications', badge=unread_notifications or None) }}
+      <p class="up-nav__label">Support</p>
+      {{ nav('user.faq', 'bi-life-preserver', 'Help centre') }}
+      <button type="button" class="up-nav__link" data-atlas-open><i class="bi bi-stars" aria-hidden="true"></i><span>Ask Atlas AI</span></button>
+      <p class="up-nav__label">Account</p>
+      {{ nav('user.profile', 'bi-person-circle', 'My profile', active_on=('user.update_profile', 'user.update_email', 'user.update_password')) }}
+      {{ nav('auth.change_password', 'bi-shield-lock', 'Security') }}
+    </nav>
+
+    <div class="up-account">
+      <a class="up-account__avatar" href="{{ url_for('user.profile') }}" aria-label="My profile">{{ current_user.initials }}</a>
+      <div class="up-account__meta">
+        <strong>{{ current_user.full_name }}</strong>
+        <small>{{ current_user.email }}</small>
+      </div>
+      <a class="up-account__logout" href="{{ url_for('auth.logout') }}" title="Sign out" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></a>
+    </div>
+  </aside>
+  <div class="up-scrim" data-up-close></div>
+
+  <div class="up-main">
+    <header class="up-topbar">
+      <button class="up-icon-btn up-only-mobile" type="button" data-up-toggle aria-controls="upSidebar" aria-label="Open menu"><i class="bi bi-list"></i></button>
+      <div class="up-topbar__title">
+        <h1>{% block page_title %}{{ title or 'Dashboard' }}{% endblock %}</h1>
+        <p>{% block page_subtitle %}{% endblock %}</p>
+      </div>
+      <form class="up-lookup" action="{{ url_for('user.track_lookup') }}" method="get" role="search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <label class="visually-hidden" for="upLookup">Track a ticket by ID</label>
+        <input id="upLookup" name="ticket" placeholder="Track ticket · CMP-2026-…" maxlength="40" autocomplete="off">
+      </form>
+      <a class="up-icon-btn" href="{{ url_for('user.notifications') }}" aria-label="Notifications{% if unread_notifications %} ({{ unread_notifications }} unread){% endif %}">
+        <i class="bi bi-bell"></i>{% if unread_notifications %}<span class="up-dot">{{ unread_notifications if unread_notifications < 100 else '99+' }}</span>{% endif %}
+      </a>
+      <div class="dropdown">
+        <button class="up-user" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+          <span class="up-user__avatar">{{ current_user.initials }}</span>
+          <span class="up-user__name">{{ current_user.first_name }}</span><i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end up-menu">
+          <li class="up-menu__head"><strong>{{ current_user.full_name }}</strong><small>{{ current_user.email }}</small></li>
+          <li><a class="dropdown-item" href="{{ url_for('user.profile') }}"><i class="bi bi-person"></i> My profile</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('user.profile') }}#security"><i class="bi bi-key"></i> Change password</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('user.notifications') }}"><i class="bi bi-bell"></i> Notifications</a></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="bi bi-box-arrow-right"></i> Sign out</a></li>
+        </ul>
+      </div>
+    </header>
+
+    <main class="up-content" id="up-main" tabindex="-1">
+      {% include 'partials/flash.html' %}
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="up-footer">© {{ app_name }} · Your reports are handled confidentially by the responsible unit.</footer>
+  </div>
+</div>
+{% include 'partials/chatbot_widget.html' %}
+{% else %}
+{# ═══════════════ Public / staff pages: original top navbar ═══════════════ #}
+<body class="user-body">
+<nav class="navbar navbar-expand-lg navbar-dark user-navbar shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="{{ url_for('main.index') }}"><i class="bi bi-chat-square-dots me-2"></i>ComplaintAI</a>
+    <div class="ms-auto d-flex gap-2 flex-wrap justify-content-end">
+      <a class="btn btn-outline-light btn-sm user-home-btn" href="{{ url_for('main.index') }}"><i class="bi bi-house-door me-1"></i>Home</a>
+      {% if current_user.is_authenticated %}
+        <a class="btn btn-light btn-sm" href="{{ url_for('admin.dashboard') }}">Staff Portal</a>
+        <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.logout') }}">Logout</a>
+      {% else %}
+        <a class="btn btn-light btn-sm" href="{{ url_for('auth.login') }}">User Login</a>
+        <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.register') }}">Create Account</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+<main class="container py-4">{% include 'partials/flash.html' %}{% block public_content %}{{ self.content() }}{% endblock %}</main>
+{% endif %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+{% if portal_mode %}<script src="{{ url_for('static', filename='js/assistant.js') }}" defer></script>{% endif %}
+<script src="{{ url_for('static', filename='js/password-toggle.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

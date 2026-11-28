@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% from 'user/partials/macros.html' import status_pill, priority_pill, empty, category_icon %}
+{% block title %}My complaints{% endblock %}
+{% block page_title %}My complaints{% endblock %}
+{% block page_subtitle %}Every ticket you've filed, with live status{% endblock %}
+{% block content %}
+<section class="up-card">
+  <div class="up-toolbar">
+    <nav class="up-tabs" aria-label="Filter by status">
+      {% for key, label in [('all', 'All'), ('open', 'In progress'), ('awaiting', 'Awaiting reply'), ('resolved', 'Resolved')] %}
+      <a class="up-tab {{ 'is-active' if tab == key }}" href="{{ url_for('user.complaints', tab=key, q=term or None) }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }} <span>{{ counts[key] }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="d-flex gap-2 flex-wrap">
+      <form class="up-search" method="get" role="search">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <label class="visually-hidden" for="complaintSearch">Search your complaints</label>
+        <input id="complaintSearch" type="search" name="q" value="{{ term }}" placeholder="Search by ticket ID or title">
+      </form>
+      <a class="up-btn up-btn--primary" href="{{ url_for('user.new_complaint') }}"><i class="bi bi-plus-lg"></i> New</a>
+    </div>
+  </div>
+
+  {% if pagination.items %}
+  <div class="table-responsive">
+    <table class="up-table">
+      <thead><tr><th scope="col">Ticket</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Department</th><th scope="col">Submitted</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+      <tbody>
+      {% for c in pagination.items %}
+      <tr>
+        <td><a class="up-id" href="{{ url_for('user.track', ticket_id=c.ticket_id) }}">{{ c.ticket_id }}</a></td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi {{ category_icon(c.category.name if c.category else '') }} up-muted" aria-hidden="true"></i>
+            <span class="fw-semibold">{{ c.title|truncate(60) }}</span>
+          </div>
+          {% if c.is_overdue %}<small class="text-danger fw-semibold"><i class="bi bi-alarm"></i> Past response target — supervisors alerted</small>{% endif %}
+        </td>
+        <td>{{ status_pill(c.status) }}</td>
+        <td>{{ priority_pill(c.priority) }}</td>
+        <td class="up-muted">{{ c.department }}</td>
+        <td class="up-muted text-nowrap">{{ c.created_at|date }}</td>
+        <td class="text-end"><a class="up-btn up-btn--ghost up-btn--sm" href="{{ url_for('user.track', ticket_id=c.ticket_id) }}" aria-label="Open {{ c.ticket_id }}"><i class="bi bi-arrow-right"></i></a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+  <nav class="up-pager" aria-label="Pagination">
+    {% for page in pagination.iter_pages() %}
+      {% if page %}<a class="{{ 'is-active' if page == pagination.page }}" href="{{ url_for('user.complaints', tab=tab, q=term or None, page=page) }}" {% if page == pagination.page %}aria-current="page"{% endif %}>{{ page }}</a>
+      {% else %}<span>…</span>{% endif %}
+    {% endfor %}
+  </nav>
+  {% endif %}
+  {% elif term %}
+    {{ empty('bi-search', 'No matches', 'No ticket matches “' ~ term ~ '”. Try the full ticket ID, e.g. CMP-2026-123456.') }}
+  {% else %}
+    {{ empty('bi-inbox', 'Nothing here yet', 'Tickets in this view will appear here.', url_for('user.new_complaint'), 'Report an issue') }}
+  {% endif %}
+</section>
+{% endblock %}

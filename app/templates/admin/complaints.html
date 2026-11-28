@@ -1,0 +1,74 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<div class="admin-page-head">
+  <div><h2>Complaint Management</h2><p>Filter, assign, bulk-update and work complaint tickets.</p></div>
+</div>
+
+<div class="panel-card mb-3">
+  <form class="row g-2 align-items-end" method="get">
+    <div class="col-md-3"><label class="form-label" for="fq">Search</label><input id="fq" class="form-control" type="search" name="q" value="{{ filters.q }}" placeholder="Ticket ID or title"></div>
+    <div class="col-md-2"><label class="form-label" for="fs">Status</label>
+      <select id="fs" name="status" class="form-select"><option value="">All</option><option value="open" {{ 'selected' if filters.status == 'open' }}>All open</option>{% for s in STATUSES %}<option value="{{ s }}" {{ 'selected' if filters.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label" for="fp">Priority</label>
+      <select id="fp" name="priority" class="form-select"><option value="">All</option>{% for p in PRIORITIES %}<option value="{{ p }}" {{ 'selected' if filters.priority == p }}>{{ p }}</option>{% endfor %}</select></div>
+    {% if current_user.can(Perm.COMPLAINTS_ALL) %}
+    <div class="col-md-2"><label class="form-label" for="fd">Department</label>
+      <select id="fd" name="department" class="form-select"><option value="">All</option>{% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if filters.department == d.id|string }}>{{ d.name }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div class="col-md-2"><label class="form-label" for="fqu">Queue</label>
+      <select id="fqu" name="queue" class="form-select"><option value="">Everything</option><option value="mine" {{ 'selected' if filters.queue == 'mine' }}>Assigned to me</option><option value="unassigned" {{ 'selected' if filters.queue == 'unassigned' }}>Unassigned</option><option value="overdue" {{ 'selected' if filters.queue == 'overdue' }}>Past SLA</option></select></div>
+    <div class="col-md-1 d-flex gap-1"><button class="btn btn-primary w-100" title="Apply filters"><i class="bi bi-funnel"></i></button></div>
+  </form>
+</div>
+
+<form class="panel-card" method="post" action="{{ url_for('admin.bulk_complaints') }}" data-bulk>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if can_bulk %}
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <span class="text-muted small" data-bulk-count>0 selected</span>
+    <select name="action" class="form-select form-select-sm w-auto" aria-label="Bulk action" data-bulk-action>
+      <option value="status">Set status</option><option value="priority">Set priority</option><option value="assign_me">Assign to me</option>
+    </select>
+    <select name="value" class="form-select form-select-sm w-auto" aria-label="Bulk value" data-bulk-value>
+      <optgroup label="Status" data-for="status">{% for s in STATUSES %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</optgroup>
+      <optgroup label="Priority" data-for="priority">{% for p in PRIORITIES %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</optgroup>
+    </select>
+    <button class="btn btn-sm btn-primary" data-bulk-submit disabled data-confirm="Apply this action to the selected tickets?">Apply</button>
+  </div>
+  {% endif %}
+  <div class="table-responsive">
+    <table class="table admin-table align-middle">
+      <thead><tr>
+        {% if can_bulk %}<th><input type="checkbox" class="form-check-input" data-bulk-all aria-label="Select all"></th>{% endif %}
+        <th>Ticket</th><th>Title</th><th>Complainant</th><th>Department</th><th>Assignee</th><th>Priority</th><th>Status</th><th>SLA</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for c in pagination.items %}
+      <tr>
+        {% if can_bulk %}<td><input type="checkbox" class="form-check-input" name="ids" value="{{ c.id }}" data-bulk-item aria-label="Select {{ c.ticket_id }}"></td>{% endif %}
+        <td class="text-nowrap"><b>{{ c.ticket_id }}</b></td>
+        <td>{{ c.title }}</td>
+        <td>{{ c.user.full_name }}</td>
+        <td>{{ c.department }}</td>
+        <td>{{ c.assignee.full_name if c.assignee else '—' }}</td>
+        <td><span class="priority-pill {{ c.priority|lower }}">{{ c.priority }}</span></td>
+        <td><span class="status-pill">{{ c.status }}</span></td>
+        <td>{% if c.is_overdue %}<span class="badge text-bg-danger">Overdue</span>{% elif c.is_paused %}<span class="badge text-bg-secondary">Paused</span>{% elif c.is_open %}<small class="text-nowrap">{{ c.sla_due_at|dt('%d %b, %H:%M') }}</small>{% else %}<small class="text-muted">Done</small>{% endif %}</td>
+        <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}">Open</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="10" class="text-center text-muted py-4">No tickets match these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+  <nav aria-label="Pagination"><ul class="pagination pagination-sm mb-0">
+    {% for page in pagination.iter_pages() %}
+      {% if page %}<li class="page-item {{ 'active' if page == pagination.page }}"><a class="page-link" href="{{ url_for('admin.complaints', page=page, **filters) }}">{{ page }}</a></li>
+      {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+    {% endfor %}
+  </ul></nav>
+  {% endif %}
+</form>
+{% endblock %}

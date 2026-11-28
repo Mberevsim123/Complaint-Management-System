@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% from 'user/partials/macros.html' import status_pill, priority_pill, field_errors, category_icon %}
+{% block title %}{{ complaint.ticket_id }}{% endblock %}
+{% block page_title %}{{ complaint.ticket_id }}{% endblock %}
+{% block page_subtitle %}{{ complaint.title }}{% endblock %}
+{% block content %}
+{% set c = complaint %}
+{% set stage = 4 if not c.is_open else 3 if c.status in ['In Progress', 'Awaiting User', 'Reopened'] else 2 if c.status == 'Under Review' else 1 %}
+
+<section class="up-card mb-3">
+  <div class="up-card__body d-flex flex-wrap align-items-center gap-3">
+    <span class="up-ticket__icon" style="width:52px;height:52px;font-size:22px" aria-hidden="true"><i class="bi {{ category_icon(c.category.name if c.category else '') }}"></i></span>
+    <div class="me-auto min-w-0">
+      <div class="d-flex flex-wrap align-items-center gap-2">{{ status_pill(c.status) }} {{ priority_pill(c.priority) }}{% if c.is_overdue %}<span class="badge text-bg-danger">Past response target</span>{% endif %}</div>
+      <h2 class="h5 fw-bold mt-2 mb-0 text-break">{{ c.title }}</h2>
+      <small class="up-muted">Filed {{ c.created_at|dt }} · {{ c.department }}</small>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="up-btn up-btn--ghost up-btn--sm" href="{{ url_for('user.print_ticket', ticket_id=c.ticket_id) }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print</a>
+      <a class="up-btn up-btn--ghost up-btn--sm" href="{{ url_for('user.ticket_pdf', ticket_id=c.ticket_id) }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+    </div>
+  </div>
+  <ol class="up-progress" aria-label="Ticket progress">
+    {% for label in ['Submitted', 'In review', 'In progress', 'Resolved'] %}
+    <li class="{{ 'is-done' if loop.index < stage or (loop.index == stage and stage == 4) else 'is-current' if loop.index == stage }}" {% if loop.index == stage %}aria-current="step"{% endif %}>{{ label }}</li>
+    {% endfor %}
+  </ol>
+  {% if c.merged_into %}
+  <div class="up-card__body pt-2"><div class="up-tip"><strong><i class="bi bi-intersect"></i> Merged</strong>This ticket was merged into {% if c.merged_into.user_id == current_user.id %}<a href="{{ url_for('user.track', ticket_id=c.merged_into.ticket_id) }}">{{ c.merged_into.ticket_id }}</a>{% else %}another ticket about the same issue{% endif %}; updates continue there.</div></div>
+  {% elif c.is_paused %}
+  <div class="up-card__body pt-2"><div class="up-tip"><strong><i class="bi bi-pause-circle"></i> We're waiting for your reply</strong>The response clock is paused until you answer below.</div></div>
+  {% endif %}
+</section>
+
+<div class="up-grid">
+  <div class="up-stack">
+    <section class="up-card">
+      <div class="up-card__head"><h3>Details</h3></div>
+      <dl class="up-defs mt-2">
+        <div><dt>Category</dt><dd>{{ c.category.name if c.category else '—' }}</dd></div>
+        <div><dt>Handled by</dt><dd>{{ c.department }}</dd></div>
+        <div><dt>Location</dt><dd>{{ c.location or '—' }}</dd></div>
+        <div><dt>Date it happened</dt><dd>{{ c.occurred_on.strftime('%d %b %Y') if c.occurred_on else '—' }}</dd></div>
+        <div><dt>{{ 'Resolved' if not c.is_open else 'Response target' }}</dt><dd>{{ (c.resolved_at|dt) if not c.is_open and c.resolved_at else (c.sla_due_at|dt) }}</dd></div>
+        <div><dt>Last update</dt><dd>{{ c.updated_at|dt }}</dd></div>
+      </dl>
+      <div class="up-card__body">
+        <p class="up-section-title mb-2">Description</p>
+        <p class="mb-0" style="white-space: pre-wrap">{{ c.description }}</p>
+      </div>
+    </section>
+
+    {% if not c.is_open and not c.merged_into_id %}
+    <section class="up-card">
+      <div class="up-card__head"><h3>{{ 'Your feedback' if c.satisfaction_rating else 'How did we do?' }}</h3></div>
+      <div class="up-card__body">
+        {% if c.satisfaction_rating %}
+          <p class="mb-1 fs-5">{% for i in range(5) %}<i class="bi {{ 'bi-star-fill text-warning' if i < c.satisfaction_rating else 'bi-star up-muted' }}"></i>{% endfor %}</p>
+          <p class="up-muted mb-0">Thank you — you rated this {{ c.satisfaction_rating }}/5{% if c.satisfaction_comment %}: “{{ c.satisfaction_comment }}”{% endif %}</p>
+        {% else %}
+        <form method="post" action="{{ url_for('user.rate', ticket_id=c.ticket_id) }}">
+          {{ rating_form.hidden_tag() }}
+          <fieldset class="d-flex flex-wrap gap-2 mb-3"><legend class="visually-hidden">Rating from 1 to 5</legend>
+            {% for value in range(5, 0, -1) %}
+            <input type="radio" class="btn-check" name="rating" id="star{{ value }}" value="{{ value }}" required>
+            <label class="btn btn-outline-warning btn-sm" for="star{{ value }}">{{ value }} <i class="bi bi-star-fill"></i></label>
+            {% endfor %}
+          </fieldset>
+          {{ rating_form.comment(class='up-textarea mb-3', rows='2', style='min-height:72px', placeholder='Anything we could have done better? (optional)') }}
+          <button class="up-btn up-btn--primary up-btn--sm" type="submit"><i class="bi bi-send"></i> Submit feedback</button>
+        </form>
+        {% endif %}
+        {% if can_reopen %}
+        <hr>
+        <form method="post" action="{{ url_for('user.reopen', ticket_id=c.ticket_id) }}">
+          {{ reopen_form.hidden_tag() }}
+          <label class="up-label" for="{{ reopen_form.reason.id }}">Not fixed? <small>reopen within {{ config.REOPEN_WINDOW_DAYS }} days</small></label>
+          {{ reopen_form.reason(class='up-textarea mb-2', rows='2', style='min-height:72px', placeholder="What still isn't working?") }}
+          <button class="up-btn up-btn--danger up-btn--sm" type="submit"><i class="bi bi-arrow-counterclockwise"></i> Reopen ticket</button>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="up-card">
+      <div class="up-card__head"><h3>Conversation</h3><span class="up-muted small">{{ c.public_responses|length }} message{{ 's' if c.public_responses|length != 1 }}</span></div>
+      <div class="up-card__body">
+        {% for r in c.public_responses %}
+        {% set mine = r.responder_id == current_user.id %}
+        <div class="d-flex gap-3 mb-3 {{ 'flex-row-reverse text-end' if mine }}">
+          <span class="up-user__avatar flex-none" style="{{ '' if mine else 'background:#334155' }}">{{ r.responder.initials if r.responder else '?' }}</span>
+          <div class="p-3 rounded-4 {{ 'bg-success-subtle' if mine else 'bg-light border' }}" style="max-width: 82%">
+            <div class="small fw-bold">{{ 'You' if mine else r.responder.full_name ~ ' · Support' }} <span class="up-muted fw-normal">· {{ r.created_at|dt('%d %b, %H:%M') }}</span></div>
+            <div class="mt-1 text-start" style="white-space: pre-wrap">{{ r.message }}</div>
+          </div>
+        </div>
+        {% else %}
+        <p class="up-muted mb-0">No messages yet — the team will reply here.</p>
+        {% endfor %}
+        {% if c.is_open %}
+        <hr>
+        <form method="post" enctype="multipart/form-data" novalidate>
+          {{ form.hidden_tag() }}
+          <label class="up-label" for="{{ form.message.id }}">{{ 'Reply to the team — this resumes the clock' if c.is_paused else 'Add a message' }}</label>
+          {{ form.message(class='up-textarea' ~ (' is-invalid' if form.message.errors else ''), rows='3', style='min-height:96px', placeholder='Share an update or answer a question from the team') }}
+          {{ field_errors(form.message) }}
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+            <label class="up-btn up-btn--ghost up-btn--sm mb-0" style="cursor:pointer"><i class="bi bi-paperclip"></i> Attach file {{ form.attachment(class='d-none', accept='.jpg,.jpeg,.png,.pdf,.doc,.docx') }}</label>
+            <button class="up-btn up-btn--primary up-btn--sm" type="submit"><i class="bi bi-send"></i> Send</button>
+          </div>
+          {{ field_errors(form.attachment) }}
+        </form>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="up-stack">
+    <section class="up-card">
+      <div class="up-card__head"><h3>Attachments</h3></div>
+      <div class="up-card__body">
+        {% for a in c.attachments %}
+        <a class="up-file is-visible text-decoration-none text-body mt-0 mb-2" href="{{ url_for('files.download', attachment_id=a.id) }}" target="_blank" rel="noopener">
+          <span class="up-file__thumb"><i class="bi {{ 'bi-file-earmark-image' if (a.content_type or '').startswith('image') else 'bi-file-earmark-pdf' if a.content_type == 'application/pdf' else 'bi-file-earmark-text' }}"></i></span>
+          <span class="up-file__meta"><strong>{{ a.original_filename }}</strong><small>{{ a.created_at|dt('%d %b %Y') }}</small></span>
+          <i class="bi bi-box-arrow-up-right up-muted"></i>
+        </a>
+        {% else %}
+        <p class="up-muted mb-0">No files attached.</p>
+        {% endfor %}
+      </div>
+    </section>
+    <section class="up-card">
+      <div class="up-card__head"><h3>Timeline</h3></div>
+      <div class="up-card__body">
+        <div class="timeline">
+          {% for item in c.timeline if not item.is_internal %}
+          <div class="timeline-item"><b>{{ item.title }}</b><small>{{ item.created_at|dt }}</small><p>{{ item.note }}</p></div>
+          {% else %}<p class="up-muted">No activity yet.</p>{% endfor %}
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

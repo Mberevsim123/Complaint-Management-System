@@ -1,0 +1,40 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<div class="admin-page-head">
+  <div>
+    <h2>Notifications</h2>
+    <p>View important system alerts, new complaints, replies, and ticket updates.</p>
+  </div>
+  <form method="post" action="{{ url_for('admin.mark_notifications_read') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" {% if unread_count == 0 %}disabled{% endif %}><i class="bi bi-check2-all me-1"></i>Mark all as read</button>
+  </form>
+</div>
+
+<div class="panel-card">
+  <div class="panel-head">
+    <h5>Recent Notifications</h5>
+    <span class="badge-soft">{{ unread_count }} unread</span>
+  </div>
+  <div class="notification-list">
+    {% for n in notifications %}
+      <div class="notification-item {{ 'unread' if not n.is_read else '' }}">
+        <div class="notification-icon"><i class="bi bi-bell"></i></div>
+        <div class="flex-grow-1">
+          <div class="d-flex justify-content-between gap-3">
+            <strong>{{ n.title }}</strong>
+            <small class="text-muted">{{ (n.created_at|dt) }}</small>
+          </div>
+          <p class="mb-0 text-muted">{{ n.message }}</p>
+        </div>
+        {% if not n.is_read %}<span class="unread-dot"></span>{% endif %}
+      </div>
+    {% else %}
+      <div class="text-center py-5 text-muted">
+        <i class="bi bi-bell-slash fs-2 d-block mb-2"></i>
+        No notifications yet.
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

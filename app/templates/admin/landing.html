@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Portal | Smart Complaint</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="admin-landing-body">
+  <main class="admin-landing-shell">
+    <section class="admin-landing-panel">
+      <div class="brand-block mb-4">
+        <div class="brand-icon"><i class="bi bi-shield-check"></i></div>
+        <div>
+          <div class="brand-title">Smart Complaint</div>
+          <small>Administrator Access</small>
+        </div>
+      </div>
+      <h1>Admin Control Center</h1>
+      <p>Secure access for authorized administrators to manage complaints, monitor departmental performance, review urgent cases, and analyze resolution trends.</p>
+      <div class="admin-landing-grid">
+        <span><i class="bi bi-kanban"></i> Complaint Management</span>
+        <span><i class="bi bi-graph-up-arrow"></i> Analytics Dashboard</span>
+        <span><i class="bi bi-people"></i> User Management</span>
+        <span><i class="bi bi-bell"></i> Notifications</span>
+      </div>
+      <div class="mt-4 d-flex flex-wrap gap-3">
+        <a href="{{ url_for('auth.admin_login') }}" class="btn btn-primary btn-lg px-4"><i class="bi bi-lock me-2"></i>Proceed to Admin Login</a>
+        <a href="{{ url_for('main.index') }}" class="btn btn-outline-light btn-lg px-4">Go to User Portal</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

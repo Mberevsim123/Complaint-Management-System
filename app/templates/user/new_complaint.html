@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% from 'user/partials/macros.html' import field_errors %}
+{% block title %}New complaint{% endblock %}
+{% block page_title %}Report an issue{% endblock %}
+{% block page_subtitle %}Tell us what happened — we route it to the right unit and keep you updated{% endblock %}
+{% block content %}
+{% set selected_category = form.category.data %}
+{% set selected_priority = form.priority.data or 'Medium' %}
+{% set priority_help = {'Low': 'Minor inconvenience', 'Medium': 'Affects your work', 'High': 'Essential service blocked', 'Critical': 'Safety or emergency'} %}
+
+<ol class="up-steps" aria-label="Progress" data-steps>
+  <li class="up-step is-current" data-step="category">Category</li>
+  <li class="up-step" data-step="details">Details</li>
+  <li class="up-step" data-step="evidence">Evidence</li>
+  <li class="up-step" data-step="review">Review &amp; submit</li>
+</ol>
+
+<form method="post" enctype="multipart/form-data" novalidate class="up-composer" data-composer
+      data-triage-url="{{ url_for('api.triage') }}" data-max-mb="{{ max_mb }}" data-sla='{{ sla_hours|tojson }}'>
+  {{ form.csrf_token }}
+  <div>
+    {# ── 1. category ───────────────────────────────────────────── #}
+    <section class="up-card up-panel" aria-labelledby="catTitle">
+      <header class="up-panel__head">
+        <span class="up-panel__num">1</span>
+        <div><h2 id="catTitle">What is it about?</h2><p>Choose the closest match — staff can re-route it if needed.</p></div>
+      </header>
+      <fieldset>
+        <legend class="visually-hidden">Category</legend>
+        <div class="up-tiles">
+          {% for t in tiles %}
+          <label class="up-tile" data-tile="{{ t.id }}" data-name="{{ t.name }}" data-department="{{ t.department }}">
+            <input type="radio" name="category" value="{{ t.id }}" {{ 'checked' if selected_category == t.id }} required>
+            <span class="up-tile__face">
+              <span class="up-tile__icon" aria-hidden="true"><i class="bi {{ t.icon }}"></i></span>
+              <span class="up-tile__name">{{ t.name }}</span>
+              <span class="up-tile__dept">{{ t.department }}</span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {{ field_errors(form.category) }}
+    </section>
+
+    {# ── 2. details ────────────────────────────────────────────── #}
+    <section class="up-card up-panel" aria-labelledby="detailsTitle">
+      <header class="up-panel__head">
+        <span class="up-panel__num">2</span>
+        <div><h2 id="detailsTitle">Tell us what happened</h2><p>Specific details (where, when, what you've tried) get faster results.</p></div>
+      </header>
+
+      <div class="up-field">
+        <label class="up-label" for="{{ form.title.id }}">Subject <small class="up-counter" data-counter-for="{{ form.title.id }}" data-max="160">0 / 160</small></label>
+        {{ form.title(class='up-input' ~ (' is-invalid' if form.title.errors else ''), placeholder='e.g. No water supply in Block C since Monday', maxlength=160, autocomplete='off') }}
+        {{ field_errors(form.title) }}
+      </div>
+
+      <div class="up-field">
+        <label class="up-label" for="{{ form.description.id }}">Description <small class="up-counter" data-counter-for="{{ form.description.id }}" data-max="5000" data-min="20">0 / 5000</small></label>
+        {{ form.description(class='up-textarea' ~ (' is-invalid' if form.description.errors else ''), rows=6, maxlength=5000,
+            placeholder='Describe the problem, how long it has been happening, who is affected, and anything you have already tried.') }}
+        {{ field_errors(form.description) }}
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-7 up-field mb-0">
+          <label class="up-label" for="{{ form.location.id }}">Location <small>optional</small></label>
+          <div class="up-input-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ form.location(class='up-input', placeholder='Building, block, room or area', maxlength=160) }}</div>
+          {{ field_errors(form.location) }}
+        </div>
+        <div class="col-md-5 up-field mb-0">
+          <label class="up-label" for="{{ form.occurred_on.id }}">Date it happened <small>optional</small></label>
+          <div class="up-input-icon"><i class="bi bi-calendar-event" aria-hidden="true"></i>{{ form.occurred_on(class='up-input', type='date', **{'data-max-today': ''}) }}</div>
+          {{ field_errors(form.occurred_on) }}
+        </div>
+      </div>
+
+      <div class="up-field mt-4 mb-0">
+        <span class="up-label" id="urgencyLabel">How urgent is it?</span>
+        <div class="up-segment" role="radiogroup" aria-labelledby="urgencyLabel">
+          {% for p in PRIORITIES %}
+          <label data-level="{{ p }}">
+            <input type="radio" name="priority" value="{{ p }}" {{ 'checked' if selected_priority == p }}>
+            <span>{{ p }}<small>{{ priority_help[p] }} · {{ sla_hours[p] }}h</small></span>
+          </label>
+          {% endfor %}
+        </div>
+        {{ field_errors(form.priority) }}
+      </div>
+    </section>
+
+    {# ── 3. evidence ───────────────────────────────────────────── #}
+    <section class="up-card up-panel" aria-labelledby="evTitle">
+      <header class="up-panel__head">
+        <span class="up-panel__num">3</span>
+        <div><h2 id="evTitle">Add evidence <span class="up-muted fw-normal fs-6">(optional)</span></h2><p>A photo, receipt or screenshot helps the team verify and act quickly.</p></div>
+      </header>
+      <label class="up-dropzone" data-dropzone>
+        {{ form.attachment(accept='.jpg,.jpeg,.png,.pdf,.doc,.docx', **{'aria-describedby': 'dzHelp'}) }}
+        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+        <strong>Drop a file here or click to browse</strong>
+        <small id="dzHelp">JPG, PNG, PDF, DOC or DOCX · up to {{ max_mb }} MB</small>
+      </label>
+      <div class="up-file" data-file-preview aria-live="polite">
+        <span class="up-file__thumb" data-file-thumb><i class="bi bi-file-earmark"></i></span>
+        <span class="up-file__meta"><strong data-file-name></strong><small data-file-size></small></span>
+        <button type="button" class="up-btn up-btn--ghost up-btn--sm" data-file-clear aria-label="Remove file"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="up-error" data-file-error hidden></div>
+      {{ field_errors(form.attachment) }}
+    </section>
+
+    <div class="up-card up-submitbar">
+      <div>
+        <p><i class="bi bi-lock"></i> Only you, the assigned unit and administrators can see this report.</p>
+        <div class="up-error" data-form-alert role="alert" hidden></div>
+      </div>
+      <div class="d-flex gap-2">
+        <a class="up-btn up-btn--ghost" href="{{ url_for('user.dashboard') }}">Cancel</a>
+        <button type="submit" class="up-btn up-btn--primary" data-submit><i class="bi bi-send"></i> Submit complaint</button>
+      </div>
+    </div>
+  </div>
+
+  {# ── live preview ───────────────────────────────────────────── #}
+  <aside class="up-aside" aria-label="Ticket preview">
+    <section class="up-card up-preview">
+      <div class="up-preview__band"><small>Ticket preview</small><strong data-preview="title">Your subject will appear here</strong></div>
+      <dl class="up-preview__rows">
+        <div class="up-preview__row"><dt>Category</dt><dd data-preview="category">—</dd></div>
+        <div class="up-preview__row"><dt>Routed to</dt><dd data-preview="department">—</dd></div>
+        <div class="up-preview__row"><dt>Urgency</dt><dd data-preview="priority">{{ selected_priority }}</dd></div>
+        <div class="up-preview__row"><dt>Response target</dt><dd data-preview="sla">{{ sla_hours[selected_priority] }} hours</dd></div>
+        <div class="up-preview__row"><dt>Location</dt><dd data-preview="location">—</dd></div>
+        <div class="up-preview__row"><dt>Evidence</dt><dd data-preview="evidence">None</dd></div>
+      </dl>
+    </section>
+
+    <section class="up-suggest" data-suggest hidden aria-live="polite">
+      <div class="up-suggest__head"><i class="bi bi-stars"></i> Atlas suggests</div>
+      <p data-suggest-text></p>
+      <button type="button" class="up-btn up-btn--primary up-btn--sm" data-suggest-apply>Use suggestion</button>
+    </section>
+
+    <div data-tips aria-live="polite"></div>
+
+    <section class="up-card">
+      <ul class="up-assurance">
+        <li><i class="bi bi-ticket-perforated"></i><span>You'll get a tracking ID instantly and an email on every update.</span></li>
+        <li><i class="bi bi-alarm"></i><span>If the response target passes, supervisors are alerted automatically.</span></li>
+        <li><i class="bi bi-arrow-repeat"></i><span>Not fixed? Reopen within {{ config.REOPEN_WINDOW_DAYS }} days of resolution.</span></li>
+      </ul>
+    </section>
+  </aside>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/complaint-form.js') }}" defer></script>{% endblock %}

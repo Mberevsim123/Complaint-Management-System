@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="user-login-layout">
+  <section class="user-login-hero">
+    <span class="eyebrow">Complaint Portal</span>
+    <h1>Welcome back!</h1>
+    <p>Login to submit complaints, track ticket status, and receive updates from the support team.</p>
+    <div class="user-login-features">
+      <span><i class="bi bi-chat-dots"></i> Submit Complaints</span>
+      <span><i class="bi bi-search"></i> Track Status</span>
+      <span><i class="bi bi-bell"></i> Get Updates</span>
+      <span><i class="bi bi-headset"></i> Quick Support</span>
+    </div>
+  </section>
+  <section class="user-login-card">
+    <a class="auth-home-link" href="{{ url_for('main.index') }}"><i class="bi bi-arrow-left"></i> Back Home</a>
+    <h3>User Login</h3>
+    <p class="text-muted">Access your complaint account.</p>
+    <form method="post" class="mt-4">
+      {{ form.hidden_tag() }}
+      <label class="form-label">Email Address</label>
+      <div class="input-group mb-3"><span class="input-group-text"><i class="bi bi-envelope"></i></span>{{ form.email(class='form-control', placeholder='user@example.com') }}</div>
+      <label class="form-label">Password</label>
+      <div class="input-group mb-3"><span class="input-group-text"><i class="bi bi-lock"></i></span>{{ form.password(class='form-control', placeholder='••••••••') }}</div>
+      {{ form.submit(class='btn btn-success w-100') }}
+      <div class='text-end mt-2'><a href='{{ url_for("auth.forgot_password") }}'>Forgot password?</a></div>
+    </form>
+    <p class="mt-3 text-center">No account? <a href="{{ url_for('auth.register') }}">Register here</a></p>
+  </section>
+</div>
+{% endblock %}

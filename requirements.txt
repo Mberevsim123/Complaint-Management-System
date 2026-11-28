@@ -1,0 +1,17 @@
+# Runtime
+Flask==3.0.3
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.7
+Flask-Login==0.6.3
+Flask-WTF==1.2.1
+WTForms==3.1.2
+Werkzeug==3.0.3
+python-dotenv==1.0.1
+email-validator==2.2.0
+gunicorn==22.0.0
+psycopg[binary]==3.2.3
+tzdata==2024.2
+reportlab==4.2.2
+openpyxl==3.1.5
+prometheus-client==0.21.1
+sentry-sdk[flask]==2.19.2

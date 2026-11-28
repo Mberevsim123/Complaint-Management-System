@@ -1,0 +1,79 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<div class="admin-page-head">
+  <div>
+    <h2>Dashboard</h2>
+    <p>Welcome back, {{ current_user.full_name }}!{% if current_user.role == 'staff' and current_user.staff_department %} Showing tickets for <b>{{ current_user.staff_department.name }}</b>.{% else %} Here's what's happening today.{% endif %}</p>
+  </div>
+  <div class="time-card"><small>Local time</small><strong id="liveClock">--:--:--</strong></div>
+</div>
+
+<div class="stats-grid">
+  <a class="metric-card blue text-decoration-none" href="{{ url_for('admin.complaints') }}"><div class="metric-icon"><i class="bi bi-inboxes"></i></div><small>Total Complaints</small><h3>{{ stats.total }}</h3><span>{{ stats.open }} currently open</span></a>
+  <a class="metric-card green text-decoration-none" href="{{ url_for('admin.complaints', status='Resolved') }}"><div class="metric-icon"><i class="bi bi-check2-circle"></i></div><small>Resolved</small><h3>{{ stats.resolved }}</h3><span>Closed or resolved</span></a>
+  <a class="metric-card orange text-decoration-none" href="{{ url_for('admin.complaints', status='Pending') }}"><div class="metric-icon"><i class="bi bi-hourglass-split"></i></div><small>Pending</small><h3>{{ stats.pending }}</h3><span>Awaiting first action</span></a>
+  <a class="metric-card purple text-decoration-none" href="{{ url_for('admin.complaints', queue='overdue') }}"><div class="metric-icon"><i class="bi bi-alarm"></i></div><small>Past SLA</small><h3>{{ stats.overdue }}</h3><span>Open tickets past deadline</span></a>
+  <a class="metric-card red text-decoration-none" href="{{ url_for('admin.complaints', priority='Critical') }}"><div class="metric-icon"><i class="bi bi-exclamation-triangle"></i></div><small>High / Critical</small><h3>{{ stats.critical }}</h3><span>Open urgent cases</span></a>
+</div>
+
+<div class="admin-grid mt-4" id="analytics" data-charts>
+  <div class="panel-card span-2">
+    <div class="panel-head"><h5>Complaint Overview</h5><span class="badge-soft">Last 6 Months</span></div>
+    <canvas id="trendChart" height="120" aria-label="Complaints received and resolved per month" role="img"></canvas>
+  </div>
+  <div class="panel-card">
+    <div class="panel-head"><h5>Emerging Issues</h5><span class="badge-soft">Last 7 days</span></div>
+    {% for issue in emerging %}
+    <div class="recent-item mb-2">
+      <div><strong>{% if issue.kind == 'spike' %}<i class="bi bi-graph-up-arrow me-1"></i>{% else %}<i class="bi bi-geo-alt me-1"></i>{% endif %}{{ issue.label }}</strong>
+        <small>{% if issue.kind == 'spike' %}{{ issue.count }} this week vs {{ issue.previous }} the week before{% else %}{{ issue.count }} reports from this location{% endif %}</small></div>
+      <span class="priority-pill high">{{ issue.count }}</span>
+    </div>
+    {% else %}
+    <p class="text-muted mb-0"><i class="bi bi-check2-circle me-1"></i>No unusual spikes detected.</p>
+    {% endfor %}
+  </div>
+  <div class="panel-card">
+    <div class="panel-head"><h5>My Queue</h5><a href="{{ url_for('admin.complaints', queue='mine') }}">View All</a></div>
+    <div class="recent-list">
+      {% for c in my_queue %}
+      <a class="recent-item" href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}">
+        <div><strong>{{ c.ticket_id }} · {{ c.title }}</strong><small>Due {{ c.sla_due_at|dt }}{% if c.is_overdue %} · <span class="text-danger fw-bold">overdue</span>{% endif %}</small></div>
+        <span class="priority-pill {{ c.priority|lower }}">{{ c.priority }}</span>
+      </a>
+      {% else %}
+      <p class="text-muted mb-0">Nothing assigned to you right now.</p>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="panel-card">
+    <div class="panel-head"><h5>Recent Complaints</h5><a href="{{ url_for('admin.complaints') }}">View All</a></div>
+    <div class="recent-list">
+      {% for c in complaints %}
+      <a class="recent-item" href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}">
+        <div><strong>{{ c.title }}</strong><small>{{ c.category.name }} • {{ c.user.full_name }}</small></div>
+        <span class="priority-pill {{ c.priority|lower }}">{{ c.priority }}</span>
+      </a>
+      {% else %}
+      <p class="text-muted mb-0">No complaints yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="panel-card" id="performance">
+    <div class="panel-head"><h5>Department Performance</h5>{% if current_user.can(Perm.REPORTS_VIEW) %}<a href="{{ url_for('admin.reports') }}#departments">Details</a>{% endif %}</div>
+    {% for row in performance %}
+    <div class="perf-row" title="{{ row.resolved }} of {{ row.received }} resolved in the last 90 days"><span>{{ row.department }}</span><div class="progress" role="progressbar" aria-valuenow="{{ row.resolution_rate }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: {{ row.resolution_rate }}%"></div></div><b>{{ row.resolution_rate }}%</b></div>
+    {% else %}
+    <p class="text-muted mb-0">Performance appears once tickets are received.</p>
+    {% endfor %}
+  </div>
+  <div class="panel-card">
+    <div class="panel-head"><h5>Complaints by Category</h5></div>
+    <canvas id="categoryChart" height="170" aria-label="Complaints by category" role="img"></canvas>
+  </div>
+  <div class="panel-card">
+    <div class="panel-head"><h5>Status Distribution</h5></div>
+    <canvas id="statusChart" height="170" aria-label="Complaints by status" role="img"></canvas>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{#- Atlas agent console. Behaviour lives in static/js/assistant.js; styles in static/css/assistant.css. -#}
+<div class="atlas" id="atlas"
+     data-endpoint-message="{{ url_for('api.chatbot') }}"
+     data-endpoint-briefing="{{ url_for('api.agent_briefing') }}"
+     data-endpoint-reset="{{ url_for('api.agent_reset') }}"
+     data-track-url="{{ url_for('user.track', ticket_id='__ID__') }}"
+     data-user="{{ current_user.id }}"
+     data-initial="{{ current_user.full_name[:1]|upper }}">
+
+  <button class="atlas-launcher" type="button" data-atlas="toggle" aria-controls="atlasPanel" aria-expanded="false" aria-label="Open Atlas complaint assistant">
+    <span class="atlas-launcher__orb" aria-hidden="true"><i class="bi bi-stars"></i></span>
+    <span class="atlas-launcher__label">Ask Atlas</span>
+    <span class="atlas-launcher__badge" data-atlas="badge" hidden>1</span>
+  </button>
+
+  <section class="atlas-panel" id="atlasPanel" role="dialog" aria-modal="false" aria-labelledby="atlasTitle" hidden>
+    <header class="atlas-head">
+      <div class="atlas-head__identity">
+        <span class="atlas-avatar" aria-hidden="true"><i class="bi bi-stars"></i><span class="atlas-avatar__pulse"></span></span>
+        <div>
+          <h2 class="atlas-head__title" id="atlasTitle">Atlas <span class="atlas-tag">AI Agent</span></h2>
+          <p class="atlas-head__status" data-atlas="status"><span class="atlas-dot"></span>Online · perceiving your workspace</p>
+        </div>
+      </div>
+      <div class="atlas-head__tools">
+        <button type="button" class="atlas-icon" data-atlas="insight" aria-pressed="false" title="Show agent reasoning (sensors → actuators)"><i class="bi bi-cpu"></i></button>
+        <button type="button" class="atlas-icon" data-atlas="reset" title="New conversation"><i class="bi bi-arrow-counterclockwise"></i></button>
+        <button type="button" class="atlas-icon" data-atlas="toggle" title="Minimise"><i class="bi bi-dash-lg"></i></button>
+      </div>
+    </header>
+
+    <div class="atlas-stream" data-atlas="stream" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+    <div class="atlas-chips" data-atlas="chips" aria-label="Suggested replies"></div>
+
+    <form class="atlas-composer" data-atlas="composer" autocomplete="off">
+      <div class="atlas-composer__box">
+        <label class="visually-hidden" for="atlasInput">Message Atlas</label>
+        <textarea id="atlasInput" class="atlas-composer__input" data-atlas="input" rows="1" maxlength="2000"
+                  placeholder="Message Atlas…" title="Enter to send · Shift+Enter for a new line" aria-describedby="atlasCounter"></textarea>
+        <div class="atlas-composer__actions">
+          <span class="atlas-counter" id="atlasCounter" data-atlas="counter" aria-live="polite">0 / 2000</span>
+          <button type="submit" class="atlas-send" data-atlas="send" aria-label="Send message" title="Send (Enter)">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </form>
+    <p class="atlas-foot"><i class="bi bi-shield-check"></i> Atlas is an AI agent · staff review every ticket</p>
+  </section>
+</div>

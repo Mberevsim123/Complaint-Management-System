@@ -1,0 +1,32 @@
+[project]
+name = "smart-complaint-ai"
+version = "2.0.0"
+description = "Enterprise complaint management with the Atlas AI service agent"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["migrations", "venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP", "S", "SIM", "C4", "PIE", "RUF"]
+ignore = [
+    "E501",    # long lines are allowed in templates-heavy routes; formatter handles code
+    "S101",    # assert is fine in tests
+    "S311",    # random is not used for security
+    "B008",
+    "RUF001", "RUF002", "RUF003",  # typographic characters in user-facing copy are intentional
+    "RUF012",
+    "SIM108",
+    "UP040",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B", "SIM"]
+"app/models/__init__.py" = ["F401"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning:reportlab.*"]

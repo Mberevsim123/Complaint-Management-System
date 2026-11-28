@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% from 'user/partials/macros.html' import empty %}
+{% block title %}Help centre{% endblock %}
+{% block page_title %}Help centre{% endblock %}
+{% block page_subtitle %}Quick answers before you file — or ask Atlas anything{% endblock %}
+{% block content %}
+<div class="up-grid">
+  <section class="up-card">
+    <div class="up-toolbar">
+      <h2 class="h6 fw-bold mb-0">Frequently asked questions</h2>
+      <div class="up-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <label class="visually-hidden" for="faqFilter">Filter questions</label>
+        <input id="faqFilter" type="search" placeholder="Search help articles" data-faq-filter>
+      </div>
+    </div>
+    <div class="up-card__body">
+      {% for a in articles %}
+      <details class="up-faq" data-faq-item data-text="{{ (a.title ~ ' ' ~ a.keywords ~ ' ' ~ a.solution)|lower }}" {{ 'open' if loop.first }}>
+        <summary><i class="bi bi-question-circle" aria-hidden="true"></i>{{ a.title }}</summary>
+        <div class="up-faq__body">{{ a.solution }}</div>
+      </details>
+      {% else %}
+        {{ empty('bi-journal-text', 'No articles yet', 'Ask Atlas, or file a complaint and the right unit will respond.') }}
+      {% endfor %}
+      <p class="up-muted small mb-0 mt-3" data-faq-empty hidden>No article matches your search — try Atlas instead.</p>
+    </div>
+  </section>
+  <div class="up-stack">
+    <section class="up-card up-help">
+      <span class="up-help__icon" aria-hidden="true"><i class="bi bi-stars"></i></span>
+      <h3>Ask Atlas</h3>
+      <p>Atlas answers questions about the process, tracks your tickets and can file a complaint for you from a conversation.</p>
+      <button type="button" class="up-btn up-btn--primary up-btn--sm" data-atlas-open><i class="bi bi-chat-dots"></i> Start a chat</button>
+    </section>
+    <section class="up-card">
+      <div class="up-card__head"><h3>How it works</h3></div>
+      <ul class="up-assurance">
+        <li><i class="bi bi-1-circle"></i><span><b>Report</b> — describe the issue; you get a tracking ID instantly.</span></li>
+        <li><i class="bi bi-2-circle"></i><span><b>Routing</b> — it's sent to the responsible unit with a response target.</span></li>
+        <li><i class="bi bi-3-circle"></i><span><b>Updates</b> — staff reply on the ticket; you're notified by email and here.</span></li>
+        <li><i class="bi bi-4-circle"></i><span><b>Resolution</b> — rate the outcome, or reopen within {{ config.REOPEN_WINDOW_DAYS }} days.</span></li>
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

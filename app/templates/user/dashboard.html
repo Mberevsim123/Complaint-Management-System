@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% from 'user/partials/macros.html' import ticket_row, status_pill, empty %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}An overview of your complaints and their progress{% endblock %}
+{% block content %}
+<section class="up-hero" aria-label="Welcome">
+  <div>
+    <h2>Welcome back, {{ current_user.first_name }}</h2>
+    <p>{% if stats.awaiting %}{{ stats.awaiting }} ticket{{ 's' if stats.awaiting != 1 }} need{{ 's' if stats.awaiting == 1 }} your reply — the team is waiting on you.{% elif stats.open %}You have {{ stats.open }} open ticket{{ 's' if stats.open != 1 }} being handled. We'll notify you of every update.{% else %}Everything is quiet. Report a new issue any time and track it here in real time.{% endif %}</p>
+  </div>
+  <div class="up-hero__actions">
+    <a class="up-btn up-btn--light" href="{{ url_for('user.new_complaint') }}"><i class="bi bi-plus-lg"></i> New complaint</a>
+    <button type="button" class="up-btn up-btn--ghost" data-atlas-open><i class="bi bi-stars"></i> Ask Atlas</button>
+  </div>
+</section>
+
+<div class="up-kpis">
+  <a class="up-card up-kpi" href="{{ url_for('user.complaints') }}"><span class="up-kpi__icon up-kpi__icon--teal"><i class="bi bi-inboxes"></i></span><span><small>Total complaints</small><strong>{{ stats.total }}</strong></span></a>
+  <a class="up-card up-kpi" href="{{ url_for('user.complaints', tab='open') }}"><span class="up-kpi__icon up-kpi__icon--blue"><i class="bi bi-hourglass-split"></i></span><span><small>In progress</small><strong>{{ stats.open }}</strong></span></a>
+  <a class="up-card up-kpi" href="{{ url_for('user.complaints', tab='awaiting') }}"><span class="up-kpi__icon up-kpi__icon--amber"><i class="bi bi-reply"></i></span><span><small>Awaiting your reply</small><strong>{{ stats.awaiting }}</strong></span></a>
+  <a class="up-card up-kpi" href="{{ url_for('user.complaints', tab='resolved') }}"><span class="up-kpi__icon up-kpi__icon--green"><i class="bi bi-check2-circle"></i></span><span><small>Resolved</small><strong>{{ stats.resolved }}</strong></span></a>
+</div>
+
+<div class="up-grid">
+  <section class="up-card" aria-labelledby="recentTitle">
+    <div class="up-card__head"><h2 id="recentTitle">Recent activity</h2><a href="{{ url_for('user.complaints') }}">View all</a></div>
+    {% if complaints %}
+      <ul class="up-tickets">{% for c in complaints %}{{ ticket_row(c) }}{% endfor %}</ul>
+    {% else %}
+      {{ empty('bi-inbox', 'No complaints yet', 'When you report an issue, you can follow every step of its progress here.', url_for('user.new_complaint'), 'Report an issue') }}
+    {% endif %}
+  </section>
+
+  <div class="up-stack">
+    {% if attention %}
+    <section class="up-card" aria-labelledby="attnTitle">
+      <div class="up-card__head"><h3 id="attnTitle">Needs your attention</h3></div>
+      <ul class="up-feed">
+        {% for c in attention %}
+        <li><a class="up-feed__item" href="{{ url_for('user.track', ticket_id=c.ticket_id) }}">
+          {% if c.status == 'Awaiting User' %}
+            <span class="up-feed__dot up-feed__dot--amber"><i class="bi bi-reply"></i></span><span><strong>Reply needed · {{ c.ticket_id }}</strong><span>The team asked for more information.</span></span>
+          {% else %}
+            <span class="up-feed__dot up-feed__dot--green"><i class="bi bi-star"></i></span><span><strong>Rate the resolution · {{ c.ticket_id }}</strong><span>How did we do on “{{ c.title|truncate(38) }}”?</span></span>
+          {% endif %}
+        </a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <section class="up-card" aria-labelledby="notesTitle">
+      <div class="up-card__head"><h3 id="notesTitle">Latest notifications</h3><a href="{{ url_for('user.notifications') }}">See all</a></div>
+      {% if notes %}
+      <ul class="up-feed">
+        {% for n in notes %}
+        <li><a class="up-feed__item {{ 'is-unread' if not n.is_read }}" href="{{ url_for('user.open_notification', notification_id=n.id) }}">
+          <span class="up-feed__dot"><i class="bi bi-bell"></i></span>
+          <span><strong>{{ n.title }}</strong><span>{{ n.message|truncate(70) }} · {{ n.created_at|dt('%d %b') }}</span></span>
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="up-muted px-4 py-3 mb-0">You're all caught up.</p>
+      {% endif %}
+    </section>
+
+    <section class="up-card up-help">
+      <span class="up-help__icon" aria-hidden="true"><i class="bi bi-stars"></i></span>
+      <h3>Not sure where to start?</h3>
+      <p>Describe the problem to Atlas in your own words — it routes it to the right unit and files the ticket for you.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="up-btn up-btn--primary up-btn--sm" data-atlas-open><i class="bi bi-chat-dots"></i> Chat with Atlas</button>
+        <a class="up-btn up-btn--ghost up-btn--sm" href="{{ url_for('user.faq') }}">Help centre</a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends 'admin/base.html' %}
+{% block content %}
+<div class="admin-page-head">
+  <div>
+    <h2>User Profile</h2>
+    <p>View user account details and complaint history.</p>
+  </div>
+  <a href="{{ url_for('admin.users') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Users</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="panel-card">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="avatar-lg">{{ managed_user.full_name[:1] }}</div>
+        <div>
+          <h4 class="mb-0">{{ managed_user.full_name }}</h4>
+          <small class="text-muted">{{ managed_user.email }}</small>
+        </div>
+      </div>
+      <hr>
+      <p><b>Role:</b> {{ managed_user.role|replace('_',' ')|title }}</p>
+      <p><b>Department:</b> {{ managed_user.department or 'General' }}</p>
+      <p><b>Status:</b>
+        {% if managed_user.account_status == 'active' %}<span class="badge text-bg-success">Active</span>
+        {% elif managed_user.account_status == 'suspended' %}<span class="badge text-bg-warning">Suspended</span>
+        {% else %}<span class="badge text-bg-secondary">Deleted</span>{% endif %}
+      </p>
+      <p><b>Joined:</b> {{ (managed_user.created_at|date) }}</p>
+      <p><b>Total Complaints:</b> {{ managed_user.complaints.count() }}</p>
+
+      {% if not managed_user.is_staff_member and managed_user.account_status != 'deleted' %}
+      <div class="d-grid gap-2 mt-3">
+        {% if managed_user.account_status == 'active' %}
+        <form method="post" action="{{ url_for('admin.suspend_user', user_id=managed_user.id) }}" data-confirm="Suspend this user?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-warning w-100"><i class="bi bi-person-lock me-1"></i>Suspend User</button>
+        </form>
+        {% else %}
+        <form method="post" action="{{ url_for('admin.activate_user', user_id=managed_user.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-success w-100"><i class="bi bi-person-check me-1"></i>Activate User</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('admin.reset_user_password', user_id=managed_user.id) }}" data-confirm="Generate temporary password?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline-secondary w-100"><i class="bi bi-key me-1"></i>Reset Password</button>
+        </form>
+        <form method="post" action="{{ url_for('admin.delete_user', user_id=managed_user.id) }}" data-confirm="Delete this user? Complaint history will remain available for reports.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline-danger w-100"><i class="bi bi-trash me-1"></i>Delete User</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="panel-card table-responsive">
+      <h5 class="mb-3"><i class="bi bi-ticket-detailed me-2"></i>Complaint History</h5>
+      <table class="table admin-table align-middle">
+        <thead><tr><th>Ticket</th><th>Title</th><th>Priority</th><th>Status</th><th>Date</th><th></th></tr></thead>
+        <tbody>
+          {% for c in complaints.items %}
+          <tr>
+            <td><b>{{ c.ticket_id }}</b></td>
+            <td>{{ c.title }}</td>
+            <td><span class="priority-badge priority-{{ c.priority|lower }}">{{ c.priority }}</span></td>
+            <td><span class="status-pill">{{ c.status }}</span></td>
+            <td>{{ (c.created_at|date) }}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}">Open</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No complaint history available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if complaints.pages > 1 %}
+    <nav class="mt-4">
+      <ul class="pagination justify-content-end">
+        {% if complaints.has_prev %}<li class="page-item"><a class="page-link" href="{{ url_for('admin.user_detail', user_id=managed_user.id, page=complaints.prev_num) }}">Previous</a></li>{% endif %}
+        <li class="page-item active"><span class="page-link">Page {{ complaints.page }} of {{ complaints.pages }}</span></li>
+        {% if complaints.has_next %}<li class="page-item"><a class="page-link" href="{{ url_for('admin.user_detail', user_id=managed_user.id, page=complaints.next_num) }}">Next</a></li>{% endif %}
+      </ul>
+    </nav>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

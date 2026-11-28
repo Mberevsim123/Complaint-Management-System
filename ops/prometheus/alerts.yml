@@ -1,0 +1,84 @@
+# Prometheus alerting rules for Smart Complaint. Load via `rule_files:` in prometheus.yml.
+groups:
+  - name: smart-complaint-availability
+    rules:
+      - alert: AppDown
+        expr: up{job="smart-complaint"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Smart Complaint is not responding to scrapes"
+          description: "The /metrics endpoint has been unreachable for 2 minutes."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total[5m])), 1) > 0.02
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than 2% of requests are failing (5xx)"
+
+      - alert: SlowResponses
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{endpoint!="/api/chatbot"}[5m]))) > 1.5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 latency above 1.5s (excluding AI chat)"
+
+      - alert: BusinessMetricsFailing
+        expr: business_metrics_up == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Database-backed metrics cannot be computed — check database connectivity"
+
+  - name: smart-complaint-ai
+    rules:
+      - alert: AIProvidersFailing
+        expr: increase(ai_fallback_total[15m]) > 10
+        labels: { severity: warning }
+        annotations:
+          summary: "Atlas is falling back to the rules engine frequently"
+          description: "Groq and Gemini both failed >10 times in 15 minutes. Check API keys, quotas and provider status."
+
+      - alert: AIKeyRejected
+        expr: increase(ai_requests_total{outcome="auth_error"}[10m]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "An AI provider rejected its API key ({{ $labels.provider }})"
+
+      - alert: AISlow
+        expr: histogram_quantile(0.95, sum by (le, provider) (rate(ai_request_duration_seconds_bucket[10m]))) > 8
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "AI provider {{ $labels.provider }} p95 latency above 8s"
+
+  - name: smart-complaint-operations
+    rules:
+      - alert: OverdueBacklogGrowing
+        expr: complaints_overdue > 10 and delta(complaints_overdue[1h]) > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} open complaints are past their SLA and the backlog is growing"
+
+      - alert: SLABreachSpike
+        expr: increase(sla_breaches_total[1h]) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 5 SLA breaches in the last hour"
+
+      - alert: BruteForceSuspected
+        expr: sum(increase(auth_login_attempts_total{outcome=~"failure|locked"}[10m])) > 50
+        labels: { severity: warning }
+        annotations:
+          summary: "Unusually many failed / locked sign-ins in 10 minutes"
+
+      - alert: EmailDeliveryFailing
+        expr: increase(emails_total{outcome="failed"}[30m]) > 3
+        labels: { severity: warning }
+        annotations:
+          summary: "Outbound emails are failing — check SMTP credentials"
