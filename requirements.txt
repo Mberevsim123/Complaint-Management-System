@@ -13,5 +13,5 @@ psycopg[binary]==3.2.3
 tzdata==2024.2
 reportlab==4.2.2
 openpyxl==3.1.5
-prometheus-client==0.21.1
+prometheus-client==0.26.0
 sentry-sdk[flask]==2.19.2
