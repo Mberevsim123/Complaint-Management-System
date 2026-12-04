@@ -137,7 +137,7 @@ jobs:
             exit 1
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         if: steps.cfg.outputs.ready == 'true'
         with: { node-version: "20" }
       - name: Deploy
